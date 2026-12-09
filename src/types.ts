@@ -24,5 +24,6 @@ export interface EsimShortProps {
   subtitles: SubtitleCue[];
   hashtags: string[];
   audioFile: string;
+  bgmFile?: string;
   durationSec: number;
 }

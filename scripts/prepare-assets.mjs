@@ -24,7 +24,8 @@ QUY TẮC BẮT BUỘC:
 1. Hook 3 giây đầu đánh thẳng vào nỗi đau mất mạng/roaming đắt đỏ tại quốc gia đó.
 2. voiceover_script là văn xuôi liền mạch 85-115 từ để đọc thẳng qua TTS (tuyệt đối không ghi chỉ dẫn cảnh quay trong lời thoại).
 3. Giá cước phải khớp 100% với esim_context_json.
-4. Chỉ xuất DUY NHẤT JSON hợp lệ:
+4. Chia thành 6-7 scenes ngắn (mỗi cảnh 4-6 giây) để chuyển cảnh liên tục sinh động.
+5. Chỉ xuất DUY NHẤT JSON hợp lệ:
 {
   "title": "string (tối đa 80 ký tự)",
   "hook_3s": "string",
@@ -48,9 +49,10 @@ function parseVttTime(ts) {
   return Number(parts[0]) * 60 + Number(parts[1]);
 }
 
-function parseVtt(vttContent) {
+function parseVttToKaraokeChunks(vttContent, maxWordsPerChunk = 4) {
   const blocks = vttContent.replace(/\r/g, '').split(/\n\n+/);
-  const cues = [];
+  const chunks = [];
+
   for (const b of blocks) {
     const lines = b.split('\n').map((l) => l.trim()).filter(Boolean);
     const timeLineIdx = lines.findIndex((l) => l.includes('-->'));
@@ -58,13 +60,35 @@ function parseVtt(vttContent) {
     const [startRaw, endRaw] = lines[timeLineIdx].split('-->').map((s) => s.trim().split(' ')[0]);
     const text = lines.slice(timeLineIdx + 1).join(' ').replace(/<[^>]+>/g, '').trim();
     if (!text) continue;
-    cues.push({
-      text,
-      startSec: Number(parseVttTime(startRaw).toFixed(2)),
-      endSec: Number(parseVttTime(endRaw).toFixed(2)),
-    });
+
+    const startSec = parseVttTime(startRaw);
+    const endSec = parseVttTime(endRaw);
+    const words = text.split(/\s+/).filter(Boolean);
+
+    if (words.length <= maxWordsPerChunk) {
+      chunks.push({
+        text,
+        startSec: Number(startSec.toFixed(2)),
+        endSec: Number(endSec.toFixed(2)),
+      });
+      continue;
+    }
+
+    const totalSubChunks = Math.ceil(words.length / maxWordsPerChunk);
+    const sliceDur = Math.max(0.35, (endSec - startSec) / totalSubChunks);
+    for (let i = 0; i < totalSubChunks; i++) {
+      const part = words.slice(i * maxWordsPerChunk, (i + 1) * maxWordsPerChunk).join(' ');
+      if (!part) continue;
+      const cStart = startSec + i * sliceDur;
+      const cEnd = i === totalSubChunks - 1 ? endSec : startSec + (i + 1) * sliceDur;
+      chunks.push({
+        text: part,
+        startSec: Number(cStart.toFixed(2)),
+        endSec: Number(cEnd.toFixed(2)),
+      });
+    }
   }
-  return cues;
+  return chunks;
 }
 
 function extractJson(raw) {
@@ -103,13 +127,14 @@ async function generateVideoScript() {
   const defaultScript = {
     title: `Đi ${COUNTRY} Đừng Để Mất Mạng! eSIM Chỉ Từ ${MIN_PRICE} #Shorts`.slice(0, 80),
     hook_3s: `Hạ cánh ${COUNTRY} mà mất mạng?`,
-    voiceover_script: `Sắp bay ${COUNTRY} mà vừa hạ cánh đã không có mạng để tra đường, gọi xe hay báo về nhà thì cực kỳ bất tiện. Thay vì tốn phí chuyển vùng quốc tế đắt đỏ hay xếp hàng mua sim ở sân bay, bạn chỉ cần dùng eSIM du lịch ${COUNTRY} tại esimalls chấm com. Kết nối thẳng sóng 4G 5G tốc độ cao từ ${CARRIERS}, giá chỉ từ ${MIN_PRICE}. Cài đặt mã QR trong đúng một phút ngay tại nhà và giữ nguyên sim chính nhận mã OTP ngân hàng. Nhấn link ở phần mô tả, nhập mã ${PROMO_CODE} để nhận ưu đãi ngay hôm nay nhé.`,
+    voiceover_script: `Sắp bay ${COUNTRY} mà vừa hạ cánh đã không có mạng để tra bản đồ, gọi xe hay nhắn về nhà thì cực kỳ bất tiện. Thay vì tốn phí chuyển vùng quốc tế đắt đỏ hay xếp hàng dài mua sim ở sân bay, hãy dùng ngay eSIM du lịch ${COUNTRY} tại esimalls chấm com. Kết nối thẳng sóng 4G 5G tốc độ cao từ ${CARRIERS}, giá chỉ từ ${MIN_PRICE}. Cài đặt mã QR trong đúng 1 phút ngay tại nhà và giữ nguyên sim chính nhận OTP ngân hàng. Nhấn link ở phần mô tả, nhập mã ${PROMO_CODE} để nhận ưu đãi ngay hôm nay nhé!`,
     scenes: [
-      { second_start: 0, duration_sec: 6, visual_query: `${COUNTRY_EN} airport city`, on_screen_text: `Hạ cánh ${COUNTRY} mất mạng?` },
-      { second_start: 6, duration_sec: 8, visual_query: `${COUNTRY_EN} downtown street`, on_screen_text: `Không lo roaming đắt đỏ` },
-      { second_start: 14, duration_sec: 8, visual_query: `${COUNTRY_EN} famous landmark`, on_screen_text: `4G/5G ${CARRIERS} • Từ ${MIN_PRICE}` },
-      { second_start: 22, duration_sec: 8, visual_query: `${COUNTRY_EN} scenic landscape`, on_screen_text: `Quét QR 1 phút • Giữ SIM chính` },
-      { second_start: 30, duration_sec: 6, visual_query: `${COUNTRY_EN} travel night`, on_screen_text: `Nhập mã ${PROMO_CODE} tại esimalls.com` },
+      { second_start: 0, duration_sec: 5, visual_query: `${COUNTRY_EN} airport city`, on_screen_text: `Hạ cánh ${COUNTRY} mất mạng?` },
+      { second_start: 5, duration_sec: 5, visual_query: `${COUNTRY_EN} downtown street`, on_screen_text: `Bỏ ngay phí roaming đắt đỏ` },
+      { second_start: 10, duration_sec: 5, visual_query: `${COUNTRY_EN} famous landmark`, on_screen_text: `4G/5G ${CARRIERS} siêu mượt` },
+      { second_start: 15, duration_sec: 5, visual_query: `${COUNTRY_EN} scenic landscape`, on_screen_text: `Giá chỉ từ ${MIN_PRICE}` },
+      { second_start: 20, duration_sec: 6, visual_query: `${COUNTRY_EN} architecture travel`, on_screen_text: `Quét mã QR cài 1 phút` },
+      { second_start: 26, duration_sec: 6, visual_query: `${COUNTRY_EN} night skyline`, on_screen_text: `Nhập mã ${PROMO_CODE} ngay!` },
     ],
     hashtags: ['#esim', '#dulich', '#esimalls', '#Shorts'],
   };
@@ -182,11 +207,11 @@ async function generateVideoScript() {
 const usedUrls = new Set();
 
 async function fetchOneWikimediaImage(query, filename) {
-  const queries = [query, `${COUNTRY_EN} landmark`, COUNTRY_EN];
+  const queries = [query, `${COUNTRY_EN} landmark`, `${COUNTRY_EN} city`, COUNTRY_EN];
   for (const q of queries) {
     try {
       const url =
-        `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=12` +
+        `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=15` +
         `&gsrsearch=${encodeURIComponent(`${q} filetype:bitmap`)}` +
         `&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json`;
 
@@ -220,10 +245,40 @@ async function fetchOneWikimediaImage(query, filename) {
         return filename;
       }
     } catch {
-      // Try next fallback query
+      // Next query
     }
   }
   return '';
+}
+
+function prepareBackgroundMusic(durationSec) {
+  // Nếu người dùng có sẵn nhạc nền tùy chỉnh public/custom-bgm.mp3 thì dùng luôn
+  if (fs.existsSync(path.join(PUBLIC_DIR, 'custom-bgm.mp3'))) {
+    return 'custom-bgm.mp3';
+  }
+  const bgmPath = path.join(PUBLIC_DIR, 'bgm.mp3');
+  try {
+    // Tổng hợp nền hợp âm lo-fi ấm áp (C-E-G-B major7) êm dịu bằng FFmpeg (0đ, 100% không bản quyền)
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-f',
+        'lavfi',
+        '-i',
+        `aevalsrc=0.14*sin(2*PI*261.63*t)+0.11*sin(2*PI*329.63*t)+0.10*sin(2*PI*392.00*t)+0.08*sin(2*PI*493.88*t)+0.06*sin(2*PI*130.81*t)*(0.6+0.4*sin(2*PI*1.6*t)):s=44100:d=${durationSec + 2}`,
+        '-af',
+        'lowpass=f=900,aecho=0.8:0.7:120:0.35',
+        '-b:a',
+        '128k',
+        bgmPath,
+      ],
+      { stdio: 'ignore' }
+    );
+    return 'bgm.mp3';
+  } catch {
+    return '';
+  }
 }
 
 (async () => {
@@ -238,7 +293,7 @@ async function fetchOneWikimediaImage(query, filename) {
     [
       '--voice',
       VOICE,
-      '--rate=+6%',
+      '--rate=+8%',
       '--text',
       script.voiceover_script,
       '--write-media',
@@ -250,11 +305,13 @@ async function fetchOneWikimediaImage(query, filename) {
   );
 
   const vttRaw = fs.readFileSync(vttPath, 'utf8');
-  const subtitles = parseVtt(vttRaw);
+  const subtitles = parseVttToKaraokeChunks(vttRaw, 4);
   const lastEnd = subtitles.length > 0 ? subtitles[subtitles.length - 1].endSec : 30;
   const totalDurationSec = Math.ceil(lastEnd + 2.0);
 
-  // Đồng bộ tỷ lệ thời lượng các scenes khớp khít với tổng độ dài giọng đọc thực tế
+  const bgmFile = prepareBackgroundMusic(totalDurationSec);
+
+  // Đồng bộ thời lượng các scenes khớp với giọng đọc thực tế
   const rawScenes = script.scenes || [];
   const rawTotal = rawScenes.reduce((sum, s) => sum + Math.max(2, Number(s.duration_sec || 5)), 0) || totalDurationSec;
   let cursorSec = 0;
@@ -290,11 +347,12 @@ async function fetchOneWikimediaImage(query, filename) {
     subtitles,
     hashtags: Array.isArray(script.hashtags) && script.hashtags.length > 0
       ? script.hashtags
-      : ['#esim', '#dulich', '#esimalls'],
+      : ['#esim', '#dulich', '#esimalls', '#Shorts'],
     audioFile: 'voice.mp3',
+    bgmFile,
     durationSec: totalDurationSec,
   };
 
   fs.writeFileSync(path.join(SRC_DIR, 'props.json'), JSON.stringify(props, null, 2), 'utf8');
-  console.log(`Prepared ${scenesWithImages.length} scenes — total duration: ${totalDurationSec}s`);
+  console.log(`Prepared ${scenesWithImages.length} scenes, ${subtitles.length} karaoke cues — duration: ${totalDurationSec}s`);
 })();
