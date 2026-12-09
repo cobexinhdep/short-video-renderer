@@ -11,6 +11,7 @@ const PRODUCT_URL = (process.env.PRODUCT_URL || 'https://esimalls.com').trim();
 const VOICE = (process.env.VOICE || 'vi-VN-HoaiMyNeural').trim();
 const GEMINI_KEY = (process.env.GEMINI_KEY || '').trim();
 const OPENAI_KEY = (process.env.OPENAI_API_KEY || '').trim();
+const PIXABAY_API_KEY = (process.env.PIXABAY_API_KEY || '').trim();
 
 const PUBLIC_DIR = path.resolve('public');
 const SRC_DIR = path.resolve('src');
@@ -205,6 +206,38 @@ async function generateVideoScript() {
 }
 
 const usedUrls = new Set();
+const usedPixabayIds = new Set();
+
+async function fetchOnePixabayVideo(query, filename) {
+  if (!PIXABAY_API_KEY) return '';
+  const queries = [query, COUNTRY_EN, `${COUNTRY_EN.split(' ')[0]} travel`, 'travel city airplane'];
+  for (const q of queries) {
+    try {
+      const url =
+        `https://pixabay.com/api/videos/?key=${encodeURIComponent(PIXABAY_API_KEY)}` +
+        `&q=${encodeURIComponent(q)}&video_type=film&per_page=12&safesearch=true`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const hits = Array.isArray(data?.hits) ? data.hits : [];
+      for (const hit of hits) {
+        if (!hit?.id || usedPixabayIds.has(hit.id)) continue;
+        const vidUrl = hit.videos?.medium?.url || hit.videos?.small?.url || hit.videos?.large?.url;
+        if (!vidUrl) continue;
+        const vidRes = await fetch(vidUrl, { signal: AbortSignal.timeout(30000) });
+        if (!vidRes.ok) continue;
+        const buf = Buffer.from(await vidRes.arrayBuffer());
+        if (buf.length < 100000) continue;
+        usedPixabayIds.add(hit.id);
+        fs.writeFileSync(path.join(PUBLIC_DIR, filename), buf);
+        return filename;
+      }
+    } catch {
+      // Try next query
+    }
+  }
+  return '';
+}
 
 async function fetchOneWikimediaImage(query, filename) {
   const queries = [query, `${COUNTRY_EN} landmark`, `${COUNTRY_EN} city`, COUNTRY_EN];
@@ -324,13 +357,15 @@ function prepareBackgroundMusic(durationSec) {
         ? Math.max(3, Number((totalDurationSec - cursorSec).toFixed(2)))
         : Math.max(2.5, Number((((Number(s.duration_sec || 5) / rawTotal) * totalDurationSec)).toFixed(2)));
 
-    const imgFile = await fetchOneWikimediaImage(s.visual_query || COUNTRY_EN, `slide-${i}.jpg`);
+    const vidFile = await fetchOnePixabayVideo(s.visual_query || COUNTRY_EN, `clip-${i}.mp4`);
+    const imgFile = vidFile ? '' : await fetchOneWikimediaImage(s.visual_query || COUNTRY_EN, `slide-${i}.jpg`);
     scenesWithImages.push({
       second_start: Number(cursorSec.toFixed(2)),
       duration_sec: scaledDur,
       visual_query: s.visual_query || COUNTRY_EN,
       on_screen_text: String(s.on_screen_text || '').trim(),
       image: imgFile,
+      video: vidFile,
     });
     cursorSec += scaledDur;
   }

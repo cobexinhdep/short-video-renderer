@@ -66,6 +66,7 @@ jobs:
           VOICE: ${{ inputs.voice }}
           GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: node scripts/prepare-assets.mjs
 
       - name: Render 1080x1920 MP4 with Remotion

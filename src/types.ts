@@ -10,6 +10,7 @@ export interface VideoScene {
   visual_query: string;
   on_screen_text: string;
   image?: string;
+  video?: string;
 }
 
 export interface EsimShortProps {

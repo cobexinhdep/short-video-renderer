@@ -4,6 +4,7 @@ public/voice.mp3
 public/voice.vtt
 public/bgm.mp3
 public/slide-*.jpg
+public/clip-*.mp4
 src/props.json
 .env
 .env*

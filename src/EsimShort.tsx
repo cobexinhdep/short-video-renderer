@@ -3,6 +3,8 @@ import {
   AbsoluteFill,
   Audio,
   Img,
+  OffthreadVideo,
+  Sequence,
   interpolate,
   spring,
   staticFile,
@@ -202,6 +204,7 @@ export const EsimShort: React.FC<EsimShortProps> = ({
   const orbY = Math.cos(frame / 42) * 100;
 
   const activeImg = activeScene?.image || '';
+  const activeVideo = activeScene?.video || '';
   const prevImg = prevScene?.image || '';
   const centerText = isHookPhase && hook_3s ? hook_3s : activeScene?.on_screen_text || '';
 
@@ -213,40 +216,66 @@ export const EsimShort: React.FC<EsimShortProps> = ({
         overflow: 'hidden',
       }}
     >
-      {/* Previous Scene Photo (underneath during crossfade) */}
-      {prevImg && crossfadeOpacity < 1 && (
-        <AbsoluteFill>
-          <Img
-            src={staticFile(prevImg)}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              transform: 'scale(1.12)',
-            }}
-          />
-        </AbsoluteFill>
-      )}
-
-      {/* Current Scene Photo with Zoom-Punch + Ken Burns */}
-      {activeImg ? (
-        <AbsoluteFill style={{ opacity: crossfadeOpacity }}>
-          <Img
-            src={staticFile(activeImg)}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              transform: `scale(${zoom}) translateX(${panX}px)`,
-            }}
-          />
-        </AbsoluteFill>
+      {/* Background Video Clips (Pixabay) or Fallback Photos with Ken Burns */}
+      {activeVideo ? (
+        safeScenes.map((scene, idx) => {
+          if (!scene.video) return null;
+          const from = Math.floor(scene.second_start * fps);
+          const dur = Math.max(1, Math.ceil(scene.duration_sec * fps));
+          return (
+            <Sequence key={`vid-${idx}`} from={from} durationInFrames={dur}>
+              <AbsoluteFill>
+                <OffthreadVideo
+                  src={staticFile(scene.video)}
+                  muted
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                  }}
+                />
+              </AbsoluteFill>
+            </Sequence>
+          );
+        })
       ) : (
-        <AbsoluteFill
-          style={{
-            background: 'linear-gradient(135deg, #be123c 0%, #0f172a 55%, #1e293b 100%)',
-          }}
-        />
+        <>
+          {/* Previous Scene Photo (underneath during crossfade) */}
+          {prevImg && crossfadeOpacity < 1 && (
+            <AbsoluteFill>
+              <Img
+                src={staticFile(prevImg)}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  transform: 'scale(1.12)',
+                }}
+              />
+            </AbsoluteFill>
+          )}
+
+          {/* Current Scene Photo with Zoom-Punch + Ken Burns */}
+          {activeImg ? (
+            <AbsoluteFill style={{ opacity: crossfadeOpacity }}>
+              <Img
+                src={staticFile(activeImg)}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  transform: `scale(${zoom}) translateX(${panX}px)`,
+                }}
+              />
+            </AbsoluteFill>
+          ) : (
+            <AbsoluteFill
+              style={{
+                background: 'linear-gradient(135deg, #be123c 0%, #0f172a 55%, #1e293b 100%)',
+              }}
+            />
+          )}
+        </>
       )}
 
       {/* Animated Glowing Light Leak Orb */}
