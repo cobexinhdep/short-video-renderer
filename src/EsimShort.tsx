@@ -12,50 +12,61 @@ import {
 import { EsimShortProps } from './types';
 
 export const EsimShort: React.FC<EsimShortProps> = ({
+  hook_3s,
   country,
   carriers,
   minPrice,
   promoCode,
-  headline,
+  scenes,
   subtitles,
-  images,
   audioFile,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   const currentSec = frame / fps;
 
-  // Slide index & smooth Ken Burns zoom/pan
-  const slideCount = Math.max(1, images.length);
-  const framesPerSlide = durationInFrames / slideCount;
-  const activeSlideIdx = Math.min(slideCount - 1, Math.floor(frame / framesPerSlide));
-  const slideLocalFrame = frame - activeSlideIdx * framesPerSlide;
-  const slideProgress = Math.min(1, Math.max(0, slideLocalFrame / Math.max(1, framesPerSlide)));
+  // Tìm cảnh hiện tại theo second_start & duration_sec
+  const safeScenes = scenes.length > 0 ? scenes : [];
+  let activeSceneIdx = safeScenes.findIndex(
+    (s) => currentSec >= s.second_start && currentSec < s.second_start + s.duration_sec
+  );
+  if (activeSceneIdx === -1) activeSceneIdx = Math.max(0, safeScenes.length - 1);
+  const activeScene = safeScenes[activeSceneIdx];
 
-  const zoom = activeSlideIdx % 2 === 0
-    ? interpolate(slideProgress, [0, 1], [1.05, 1.18])
-    : interpolate(slideProgress, [0, 1], [1.18, 1.05]);
-  const panX = activeSlideIdx % 2 === 0
-    ? interpolate(slideProgress, [0, 1], [-18, 18])
-    : interpolate(slideProgress, [0, 1], [18, -18]);
+  const sceneStartFrame = activeScene ? activeScene.second_start * fps : 0;
+  const sceneDurFrames = activeScene ? Math.max(1, activeScene.duration_sec * fps) : durationInFrames;
+  const sceneLocalFrame = Math.max(0, frame - sceneStartFrame);
+  const sceneProgress = Math.min(1, sceneLocalFrame / sceneDurFrames);
+
+  // Smooth Ken Burns zoom + pan luân phiên giữa các cảnh
+  const zoom = activeSceneIdx % 2 === 0
+    ? interpolate(sceneProgress, [0, 1], [1.04, 1.18])
+    : interpolate(sceneProgress, [0, 1], [1.18, 1.04]);
+  const panX = activeSceneIdx % 2 === 0
+    ? interpolate(sceneProgress, [0, 1], [-16, 16])
+    : interpolate(sceneProgress, [0, 1], [16, -16]);
+
+  const textSpring = spring({
+    frame: sceneLocalFrame,
+    fps,
+    config: { damping: 14, stiffness: 150 },
+  });
 
   const activeCue =
     subtitles.find((c) => currentSec >= c.startSec && currentSec <= c.endSec) ||
     subtitles[subtitles.length - 1];
 
-  const isOutro = frame >= durationInFrames - Math.round(fps * 4);
-  const cardSpring = spring({
-    frame: Math.max(0, frame - Math.round(fps * 1.2)),
-    fps,
-    config: { damping: 14, stiffness: 120 },
-  });
+  const isHookPhase = currentSec < 3.2;
+  const isOutro = frame >= durationInFrames - Math.round(fps * 4.5);
+
   const outroSpring = spring({
-    frame: Math.max(0, frame - (durationInFrames - Math.round(fps * 4))),
+    frame: Math.max(0, frame - (durationInFrames - Math.round(fps * 4.5))),
     fps,
     config: { damping: 14, stiffness: 140 },
   });
 
-  const activeImg = images[activeSlideIdx];
+  const activeImg = activeScene?.image || '';
+  const centerText = (isHookPhase && hook_3s) ? hook_3s : (activeScene?.on_screen_text || '');
 
   return (
     <AbsoluteFill
@@ -65,7 +76,7 @@ export const EsimShort: React.FC<EsimShortProps> = ({
         overflow: 'hidden',
       }}
     >
-      {/* Background Photo with Ken Burns Motion */}
+      {/* Background Photo per Scene with Ken Burns Motion */}
       {activeImg ? (
         <AbsoluteFill>
           <Img
@@ -86,11 +97,11 @@ export const EsimShort: React.FC<EsimShortProps> = ({
         />
       )}
 
-      {/* Cinematic Dark Gradient Scrim for High Readability */}
+      {/* Dark Gradient Overlay */}
       <AbsoluteFill
         style={{
           background:
-            'linear-gradient(180deg, rgba(15,23,42,0.72) 0%, rgba(15,23,42,0.22) 38%, rgba(15,23,42,0.55) 68%, rgba(15,23,42,0.92) 100%)',
+            'linear-gradient(180deg, rgba(15,23,42,0.72) 0%, rgba(15,23,42,0.28) 38%, rgba(15,23,42,0.52) 68%, rgba(15,23,42,0.92) 100%)',
         }}
       />
 
@@ -101,9 +112,9 @@ export const EsimShort: React.FC<EsimShortProps> = ({
       <div
         style={{
           position: 'absolute',
-          top: 90,
-          left: 56,
-          right: 56,
+          top: 86,
+          left: 52,
+          right: 52,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -113,9 +124,9 @@ export const EsimShort: React.FC<EsimShortProps> = ({
           style={{
             backgroundColor: '#e11d48',
             color: '#ffffff',
-            padding: '14px 28px',
+            padding: '13px 26px',
             borderRadius: 999,
-            fontSize: 30,
+            fontSize: 28,
             fontWeight: 900,
             letterSpacing: 1.2,
             boxShadow: '0 10px 28px rgba(225,29,72,0.45)',
@@ -128,110 +139,94 @@ export const EsimShort: React.FC<EsimShortProps> = ({
             backgroundColor: 'rgba(255,255,255,0.16)',
             border: '2px solid rgba(255,255,255,0.35)',
             color: '#ffffff',
-            padding: '12px 26px',
+            padding: '11px 24px',
             borderRadius: 999,
-            fontSize: 28,
+            fontSize: 26,
             fontWeight: 800,
           }}
         >
-          eSIM {country}
+          eSIM {country} • Từ {minPrice}
         </div>
       </div>
 
-      {/* Big Top Hook Headline */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 215,
-          left: 56,
-          right: 56,
-          textAlign: 'center',
-        }}
-      >
-        <div
-          style={{
-            fontSize: 56,
-            fontWeight: 900,
-            color: '#ffffff',
-            lineHeight: 1.18,
-            textTransform: 'uppercase',
-            textShadow: '0 6px 24px rgba(0,0,0,0.65)',
-          }}
-        >
-          {headline}
-        </div>
-      </div>
-
-      {/* Floating Info Card (Price + Carrier + QR Benefit) */}
-      {!isOutro && (
+      {/* Center Kinetic On-Screen Text (<= 7 words per scene) OR Outro CTA */}
+      {!isOutro ? (
         <div
           style={{
             position: 'absolute',
-            top: 470,
-            left: 64,
-            right: 64,
-            transform: `translateY(${interpolate(cardSpring, [0, 1], [40, 0])}px)`,
-            opacity: cardSpring,
-            backgroundColor: 'rgba(15, 23, 42, 0.78)',
-            border: '2px solid rgba(255, 255, 255, 0.22)',
-            borderRadius: 36,
-            padding: '30px 36px',
+            top: 620,
+            left: 56,
+            right: 56,
             display: 'flex',
             flexDirection: 'column',
-            gap: 14,
-            boxShadow: '0 20px 45px rgba(0,0,0,0.4)',
+            alignItems: 'center',
+            gap: 28,
+            transform: `translateY(${interpolate(textSpring, [0, 1], [32, 0])}px) scale(${interpolate(textSpring, [0, 1], [0.92, 1])})`,
+            opacity: textSpring,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ color: '#fda4af', fontSize: 28, fontWeight: 800 }}>
-              4G / 5G {carriers}
-            </span>
-            <span
+          {centerText && (
+            <div
               style={{
-                backgroundColor: '#e11d48',
+                backgroundColor: isHookPhase ? 'rgba(225, 29, 72, 0.92)' : 'rgba(15, 23, 42, 0.78)',
+                border: '3px solid rgba(255, 255, 255, 0.35)',
+                borderRadius: 34,
+                padding: '30px 42px',
                 color: '#ffffff',
-                padding: '10px 24px',
-                borderRadius: 18,
-                fontSize: 32,
+                fontSize: 60,
                 fontWeight: 900,
+                lineHeight: 1.18,
+                textAlign: 'center',
+                textTransform: 'uppercase',
+                textShadow: '0 4px 16px rgba(0,0,0,0.45)',
+                boxShadow: '0 20px 50px rgba(0,0,0,0.45)',
               }}
             >
-              Chỉ từ {minPrice}
-            </span>
-          </div>
-          <div style={{ color: '#e2e8f0', fontSize: 27, fontWeight: 600 }}>
-            ✓ Quét mã QR cài trong 1 phút &nbsp;•&nbsp; ✓ Giữ SIM chính nhận OTP
+              {centerText}
+            </div>
+          )}
+
+          {/* Compact Price & Carrier Pill */}
+          <div
+            style={{
+              backgroundColor: 'rgba(255,255,255,0.95)',
+              color: '#0f172a',
+              borderRadius: 999,
+              padding: '14px 32px',
+              fontSize: 28,
+              fontWeight: 800,
+              boxShadow: '0 12px 30px rgba(0,0,0,0.35)',
+            }}
+          >
+            4G/5G {carriers} &nbsp;•&nbsp; <span style={{ color: '#e11d48' }}>Chỉ từ {minPrice}</span>
           </div>
         </div>
-      )}
-
-      {/* Outro CTA Card (Last 4 Seconds) */}
-      {isOutro && (
+      ) : (
         <div
           style={{
             position: 'absolute',
-            top: 470,
-            left: 64,
-            right: 64,
+            top: 520,
+            left: 60,
+            right: 60,
             transform: `scale(${interpolate(outroSpring, [0, 1], [0.88, 1])})`,
             opacity: outroSpring,
             background: 'linear-gradient(135deg, #e11d48 0%, #f97316 100%)',
             borderRadius: 42,
-            padding: '44px 40px',
+            padding: '44px 38px',
             textAlign: 'center',
             boxShadow: '0 24px 60px rgba(225,29,72,0.55)',
           }}
         >
           <div style={{ color: '#ffe4e6', fontSize: 30, fontWeight: 800, letterSpacing: 1.5 }}>
-            ƯU ĐÃI ĐỘC QUYỀN HÔM NAY
+            QUÉT QR 1 PHÚT • GIỮ SIM CHÍNH
           </div>
           <div
             style={{
-              marginTop: 18,
+              marginTop: 20,
               backgroundColor: '#ffffff',
               color: '#be123c',
               borderRadius: 24,
-              padding: '18px 32px',
+              padding: '18px 34px',
               fontSize: 54,
               fontWeight: 900,
               letterSpacing: 3,
@@ -246,26 +241,26 @@ export const EsimShort: React.FC<EsimShortProps> = ({
         </div>
       )}
 
-      {/* Dynamic Vietnamese Subtitle Area (Safe Zone above YouTube Shorts UI) */}
+      {/* Synced Voiceover Subtitles (Bottom Safe Zone) */}
       {activeCue && (
         <div
           style={{
             position: 'absolute',
-            bottom: 320,
-            left: 56,
-            right: 56,
+            bottom: 310,
+            left: 52,
+            right: 52,
             display: 'flex',
             justifyContent: 'center',
           }}
         >
           <div
             style={{
-              backgroundColor: 'rgba(0, 0, 0, 0.72)',
+              backgroundColor: 'rgba(0, 0, 0, 0.74)',
               border: '2px solid rgba(255,255,255,0.18)',
-              borderRadius: 28,
-              padding: '26px 34px',
+              borderRadius: 26,
+              padding: '22px 32px',
               color: '#ffffff',
-              fontSize: 44,
+              fontSize: 42,
               fontWeight: 800,
               lineHeight: 1.32,
               textAlign: 'center',
@@ -277,7 +272,7 @@ export const EsimShort: React.FC<EsimShortProps> = ({
         </div>
       )}
 
-      {/* Progress Bar */}
+      {/* Bottom Progress Bar */}
       <div
         style={{
           position: 'absolute',

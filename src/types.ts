@@ -4,15 +4,25 @@ export interface SubtitleCue {
   endSec: number;
 }
 
+export interface VideoScene {
+  second_start: number;
+  duration_sec: number;
+  visual_query: string;
+  on_screen_text: string;
+  image?: string;
+}
+
 export interface EsimShortProps {
+  title: string;
+  hook_3s: string;
   country: string;
   carriers: string;
   minPrice: string;
   promoCode: string;
   productUrl: string;
-  headline: string;
+  scenes: VideoScene[];
   subtitles: SubtitleCue[];
-  images: string[];
+  hashtags: string[];
   audioFile: string;
   durationSec: number;
 }

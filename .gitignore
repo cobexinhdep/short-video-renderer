@@ -4,4 +4,5 @@ public/voice.mp3
 public/slide-*.jpg
 src/props.json
 .env
+.env*
 *.log

@@ -35,13 +35,18 @@ async function getAccessToken() {
 
 (async () => {
   const accessToken = await getAccessToken();
-  const title = `eSIM Du Lịch ${props.country} 4G/5G Chỉ Từ ${props.minPrice} #Shorts`.slice(0, 100);
+  const baseTitle = props.title || `eSIM Du Lịch ${props.country} 4G/5G Chỉ Từ ${props.minPrice}`;
+  const title = (baseTitle.includes('#Shorts') ? baseTitle : `${baseTitle} #Shorts`).slice(0, 100);
+  const hashtagsLine = Array.isArray(props.hashtags) && props.hashtags.length > 0
+    ? props.hashtags.join(' ')
+    : `#esim #dulich #esimalls #Shorts`;
+
   const description = [
     `Mua eSIM du lịch ${props.country} tốc độ cao 4G/5G (${props.carriers}) nhận mã QR tự động sau 1 phút:`,
     `👉 ${props.productUrl}?utm_source=youtube&utm_medium=shorts`,
     `🎁 Nhập mã ưu đãi: ${props.promoCode}`,
     '',
-    `#esimalls #esimdulich #esim${props.country.replace(/\s+/g, '')} #Shorts`,
+    hashtagsLine,
   ].join('\n');
 
   const initRes = await fetch(

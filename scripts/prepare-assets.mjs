@@ -3,7 +3,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 
 const COUNTRY = (process.env.COUNTRY || 'Nhật Bản').trim();
-const COUNTRY_EN = (process.env.COUNTRY_EN || 'Japan travel landmark').trim();
+const COUNTRY_EN = (process.env.COUNTRY_EN || 'Japan Tokyo Mount Fuji').trim();
 const CARRIERS = (process.env.CARRIERS || 'SoftBank / KDDI').trim();
 const MIN_PRICE = (process.env.MIN_PRICE || '28.000đ').trim();
 const PROMO_CODE = (process.env.PROMO_CODE || 'ESIM10').trim();
@@ -16,6 +16,29 @@ const PUBLIC_DIR = path.resolve('public');
 const SRC_DIR = path.resolve('src');
 fs.mkdirSync(PUBLIC_DIR, { recursive: true });
 fs.mkdirSync(SRC_DIR, { recursive: true });
+
+const SYSTEM_PROMPT = `Bạn là nhà sáng tạo nội dung video ngắn (TikTok / Reels / YouTube Shorts) cho esimalls.com.
+Dựa trên esim_context_json, hãy viết kịch bản video dọc dài 30-40 giây.
+
+QUY TẮC BẮT BUỘC:
+1. Hook 3 giây đầu đánh thẳng vào nỗi đau mất mạng/roaming đắt đỏ tại quốc gia đó.
+2. voiceover_script là văn xuôi liền mạch 85-115 từ để đọc thẳng qua TTS (tuyệt đối không ghi chỉ dẫn cảnh quay trong lời thoại).
+3. Giá cước phải khớp 100% với esim_context_json.
+4. Chỉ xuất DUY NHẤT JSON hợp lệ:
+{
+  "title": "string (tối đa 80 ký tự)",
+  "hook_3s": "string",
+  "voiceover_script": "string",
+  "scenes": [
+    {
+      "second_start": 0,
+      "duration_sec": 5,
+      "visual_query": "string (từ khóa tiếng Anh tìm ảnh/clip du lịch)",
+      "on_screen_text": "string (tối đa 7 từ hiển thị giữa màn hình)"
+    }
+  ],
+  "hashtags": ["#esim", "#dulich", "#esimalls"]
+}`;
 
 function parseVttTime(ts) {
   const parts = ts.replace(',', '.').split(':');
@@ -44,11 +67,21 @@ function parseVtt(vttContent) {
   return cues;
 }
 
-async function generateScript() {
+function extractJson(raw) {
+  const cleaned = String(raw || '')
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const s = cleaned.indexOf('{');
+  const e = cleaned.lastIndexOf('}');
+  return JSON.parse(s >= 0 && e > s ? cleaned.slice(s, e + 1) : cleaned);
+}
+
+async function generateVideoScript() {
   if (process.env.SCRIPT_JSON && process.env.SCRIPT_JSON.trim()) {
     try {
       const parsed = JSON.parse(process.env.SCRIPT_JSON);
-      if (parsed.headline && Array.isArray(parsed.lines) && parsed.lines.length > 0) {
+      if (parsed.voiceover_script && Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
         return parsed;
       }
     } catch {
@@ -56,28 +89,37 @@ async function generateScript() {
     }
   }
 
+  const esimContext = {
+    brand: 'esimalls.com',
+    country: COUNTRY,
+    country_en: COUNTRY_EN,
+    carriers: CARRIERS,
+    network_standard: '4G/5G tốc độ cao',
+    min_price_formatted: MIN_PRICE,
+    promo_code: PROMO_CODE,
+    product_url: PRODUCT_URL,
+  };
+
   const defaultScript = {
-    headline: `ĐI ${COUNTRY.toUpperCase()} ĐỪNG ĐỂ MẤT MẠNG!`,
-    lines: [
-      `Sắp bay ${COUNTRY} nhưng bạn lo hạ cánh xong không có mạng để tra bản đồ hay gọi xe?`,
-      `Đừng tốn thời gian xếp hàng mua sim vật lý ở sân bay hay trả phí roaming đắt đỏ.`,
-      `eSIM du lịch ${COUNTRY} tại esimalls chấm com kết nối thẳng mạng 4G 5G tốc độ cao từ ${CARRIERS}.`,
-      `Giá chỉ từ ${MIN_PRICE}, quét mã QR cài đặt trong đúng 1 phút ngay tại nhà và giữ nguyên sim chính nhận OTP ngân hàng.`,
-      `Nhấn link ở phần mô tả và nhập mã ${PROMO_CODE} để nhận ưu đãi ngay hôm nay nhé!`,
+    title: `Đi ${COUNTRY} Đừng Để Mất Mạng! eSIM Chỉ Từ ${MIN_PRICE} #Shorts`.slice(0, 80),
+    hook_3s: `Hạ cánh ${COUNTRY} mà mất mạng?`,
+    voiceover_script: `Sắp bay ${COUNTRY} mà vừa hạ cánh đã không có mạng để tra đường, gọi xe hay báo về nhà thì cực kỳ bất tiện. Thay vì tốn phí chuyển vùng quốc tế đắt đỏ hay xếp hàng mua sim ở sân bay, bạn chỉ cần dùng eSIM du lịch ${COUNTRY} tại esimalls chấm com. Kết nối thẳng sóng 4G 5G tốc độ cao từ ${CARRIERS}, giá chỉ từ ${MIN_PRICE}. Cài đặt mã QR trong đúng một phút ngay tại nhà và giữ nguyên sim chính nhận mã OTP ngân hàng. Nhấn link ở phần mô tả, nhập mã ${PROMO_CODE} để nhận ưu đãi ngay hôm nay nhé.`,
+    scenes: [
+      { second_start: 0, duration_sec: 6, visual_query: `${COUNTRY_EN} airport city`, on_screen_text: `Hạ cánh ${COUNTRY} mất mạng?` },
+      { second_start: 6, duration_sec: 8, visual_query: `${COUNTRY_EN} downtown street`, on_screen_text: `Không lo roaming đắt đỏ` },
+      { second_start: 14, duration_sec: 8, visual_query: `${COUNTRY_EN} famous landmark`, on_screen_text: `4G/5G ${CARRIERS} • Từ ${MIN_PRICE}` },
+      { second_start: 22, duration_sec: 8, visual_query: `${COUNTRY_EN} scenic landscape`, on_screen_text: `Quét QR 1 phút • Giữ SIM chính` },
+      { second_start: 30, duration_sec: 6, visual_query: `${COUNTRY_EN} travel night`, on_screen_text: `Nhập mã ${PROMO_CODE} tại esimalls.com` },
     ],
+    hashtags: ['#esim', '#dulich', '#esimalls', '#Shorts'],
   };
 
   if (!OPENAI_KEY && !GEMINI_KEY) return defaultScript;
 
-  const prompt = [
-    `Viết kịch bản YouTube Shorts 30-40 giây tiếng Việt cho eSIM du lịch ${COUNTRY} của esimalls.com.`,
-    `Dữ liệu thật: nhà mạng ${CARRIERS}, giá từ ${MIN_PRICE}, mã giảm giá ${PROMO_CODE}.`,
-    `Trả về JSON duy nhất: {"headline": "TIÊU ĐỀ HOOK NGẮN <= 8 TỪ", "lines": ["câu 1", "câu 2", "câu 3", "câu 4", "câu 5"]}.`,
-    `Giọng tự nhiên, cuốn hút, dễ đọc thành tiếng (viết "esimalls chấm com" thay vì URL).`,
-  ].join('\n');
+  const userPrompt = `esim_context_json:\n${JSON.stringify(esimContext, null, 2)}`;
 
   try {
-    let draftText = '';
+    let geminiDraft = '';
     if (GEMINI_KEY) {
       const gRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(GEMINI_KEY)}`,
@@ -85,14 +127,15 @@ async function generateScript() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.6 },
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: { temperature: 0.65 },
           }),
-          signal: AbortSignal.timeout(30000),
+          signal: AbortSignal.timeout(35000),
         }
       );
       const gJson = await gRes.json();
-      draftText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      geminiDraft = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     }
 
     if (OPENAI_KEY) {
@@ -107,16 +150,25 @@ async function generateScript() {
           temperature: 0.55,
           response_format: { type: 'json_object' },
           messages: [
-            { role: 'system', content: 'Bạn là biên tập viên kịch bản YouTube Shorts ngắn gọn, sắc nét, trả về đúng JSON.' },
-            { role: 'user', content: draftText ? `${prompt}\n\nXào lại mượt hơn từ bản nháp:\n${draftText}` : prompt },
+            { role: 'system', content: SYSTEM_PROMPT },
+            {
+              role: 'user',
+              content: geminiDraft
+                ? `${userPrompt}\n\nXào lại mượt mà, tự nhiên hơn từ bản nháp sau và trả về đúng JSON hợp lệ:\n${geminiDraft}`
+                : userPrompt,
+            },
           ],
         }),
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(35000),
       });
       const oJson = await oRes.json();
-      const raw = oJson?.choices?.[0]?.message?.content || '';
-      const parsed = JSON.parse(raw);
-      if (parsed.headline && Array.isArray(parsed.lines) && parsed.lines.length >= 3) {
+      const parsed = extractJson(oJson?.choices?.[0]?.message?.content || '');
+      if (parsed.voiceover_script && Array.isArray(parsed.scenes) && parsed.scenes.length >= 3) {
+        return parsed;
+      }
+    } else if (geminiDraft) {
+      const parsed = extractJson(geminiDraft);
+      if (parsed.voiceover_script && Array.isArray(parsed.scenes) && parsed.scenes.length >= 3) {
         return parsed;
       }
     }
@@ -127,86 +179,122 @@ async function generateScript() {
   return defaultScript;
 }
 
-async function fetchWikimediaImages(query, count = 4) {
-  const url =
-    `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=15` +
-    `&gsrsearch=${encodeURIComponent(`${query} filetype:bitmap`)}` +
-    `&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json`;
+const usedUrls = new Set();
 
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'EsimallsVideoBot/1.0 (https://esimalls.com)' },
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!res.ok) return [];
-  const data = await res.json();
-  const pages = Object.values(data?.query?.pages || {});
-  const candidates = [];
-
-  for (const p of pages) {
-    const info = p?.imageinfo?.[0];
-    if (!info) continue;
-    const mime = String(info.mime || '');
-    if (!mime.includes('jpeg') && !mime.includes('png')) continue;
-    if ((info.width || 0) < 700 || (info.height || 0) < 500) continue;
-    const imgUrl = info.thumburl || info.url;
-    if (imgUrl) candidates.push(imgUrl);
-  }
-
-  const saved = [];
-  for (let i = 0; i < candidates.length && saved.length < count; i++) {
+async function fetchOneWikimediaImage(query, filename) {
+  const queries = [query, `${COUNTRY_EN} landmark`, COUNTRY_EN];
+  for (const q of queries) {
     try {
-      const imgRes = await fetch(candidates[i], {
+      const url =
+        `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=12` +
+        `&gsrsearch=${encodeURIComponent(`${q} filetype:bitmap`)}` +
+        `&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json`;
+
+      const res = await fetch(url, {
         headers: { 'User-Agent': 'EsimallsVideoBot/1.0 (https://esimalls.com)' },
         signal: AbortSignal.timeout(20000),
       });
-      if (!imgRes.ok) continue;
-      const buf = Buffer.from(await imgRes.arrayBuffer());
-      if (buf.length < 25000) continue;
-      const filename = `slide-${saved.length}.jpg`;
-      fs.writeFileSync(path.join(PUBLIC_DIR, filename), buf);
-      saved.push(filename);
+      if (!res.ok) continue;
+      const data = await res.json();
+      const pages = Object.values(data?.query?.pages || {});
+
+      for (const p of pages) {
+        const info = p?.imageinfo?.[0];
+        if (!info) continue;
+        const mime = String(info.mime || '');
+        if (!mime.includes('jpeg') && !mime.includes('png')) continue;
+        if ((info.width || 0) < 700 || (info.height || 0) < 500) continue;
+        const imgUrl = info.thumburl || info.url;
+        if (!imgUrl || usedUrls.has(imgUrl)) continue;
+
+        const imgRes = await fetch(imgUrl, {
+          headers: { 'User-Agent': 'EsimallsVideoBot/1.0 (https://esimalls.com)' },
+          signal: AbortSignal.timeout(20000),
+        });
+        if (!imgRes.ok) continue;
+        const buf = Buffer.from(await imgRes.arrayBuffer());
+        if (buf.length < 25000) continue;
+
+        usedUrls.add(imgUrl);
+        fs.writeFileSync(path.join(PUBLIC_DIR, filename), buf);
+        return filename;
+      }
     } catch {
-      // Skip failed image
+      // Try next fallback query
     }
   }
-  return saved;
+  return '';
 }
 
 (async () => {
-  const script = await generateScript();
-  const fullText = script.lines.join(' ');
+  const script = await generateVideoScript();
   const voicePath = path.join(PUBLIC_DIR, 'voice.mp3');
   const vttPath = path.join(PUBLIC_DIR, 'voice.vtt');
 
+  console.log('Title:', script.title);
   console.log('Generating voiceover via edge-tts:', VOICE);
   execFileSync(
     'edge-tts',
-    ['--voice', VOICE, '--rate=+6%', '--text', fullText, '--write-media', voicePath, '--write-subtitles', vttPath],
+    [
+      '--voice',
+      VOICE,
+      '--rate=+6%',
+      '--text',
+      script.voiceover_script,
+      '--write-media',
+      voicePath,
+      '--write-subtitles',
+      vttPath,
+    ],
     { stdio: 'inherit' }
   );
 
   const vttRaw = fs.readFileSync(vttPath, 'utf8');
   const subtitles = parseVtt(vttRaw);
-  const lastEnd = subtitles.length > 0 ? subtitles[subtitles.length - 1].endSec : 22;
-  const durationSec = Math.ceil(lastEnd + 2.0);
+  const lastEnd = subtitles.length > 0 ? subtitles[subtitles.length - 1].endSec : 30;
+  const totalDurationSec = Math.ceil(lastEnd + 2.0);
 
-  console.log(`Fetching Wikimedia destination images for: ${COUNTRY_EN}`);
-  const images = await fetchWikimediaImages(COUNTRY_EN, 4);
-  console.log(`Downloaded ${images.length} images.`);
+  // Đồng bộ tỷ lệ thời lượng các scenes khớp khít với tổng độ dài giọng đọc thực tế
+  const rawScenes = script.scenes || [];
+  const rawTotal = rawScenes.reduce((sum, s) => sum + Math.max(2, Number(s.duration_sec || 5)), 0) || totalDurationSec;
+  let cursorSec = 0;
+  const scenesWithImages = [];
+
+  for (let i = 0; i < rawScenes.length; i++) {
+    const s = rawScenes[i];
+    const scaledDur =
+      i === rawScenes.length - 1
+        ? Math.max(3, Number((totalDurationSec - cursorSec).toFixed(2)))
+        : Math.max(2.5, Number((((Number(s.duration_sec || 5) / rawTotal) * totalDurationSec)).toFixed(2)));
+
+    const imgFile = await fetchOneWikimediaImage(s.visual_query || COUNTRY_EN, `slide-${i}.jpg`);
+    scenesWithImages.push({
+      second_start: Number(cursorSec.toFixed(2)),
+      duration_sec: scaledDur,
+      visual_query: s.visual_query || COUNTRY_EN,
+      on_screen_text: String(s.on_screen_text || '').trim(),
+      image: imgFile,
+    });
+    cursorSec += scaledDur;
+  }
 
   const props = {
+    title: String(script.title || `eSIM Du Lịch ${COUNTRY} Chỉ Từ ${MIN_PRICE}`).slice(0, 80),
+    hook_3s: String(script.hook_3s || '').trim(),
     country: COUNTRY,
     carriers: CARRIERS,
     minPrice: MIN_PRICE,
     promoCode: PROMO_CODE,
     productUrl: PRODUCT_URL,
-    headline: script.headline,
+    scenes: scenesWithImages,
     subtitles,
-    images,
+    hashtags: Array.isArray(script.hashtags) && script.hashtags.length > 0
+      ? script.hashtags
+      : ['#esim', '#dulich', '#esimalls'],
     audioFile: 'voice.mp3',
-    durationSec,
+    durationSec: totalDurationSec,
   };
 
   fs.writeFileSync(path.join(SRC_DIR, 'props.json'), JSON.stringify(props, null, 2), 'utf8');
-  console.log('Saved src/props.json — duration:', durationSec, 'seconds');
+  console.log(`Prepared ${scenesWithImages.length} scenes — total duration: ${totalDurationSec}s`);
 })();
