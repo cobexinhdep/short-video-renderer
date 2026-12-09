@@ -1,0 +1,87 @@
+name: Render eSIM YouTube Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      country:
+        description: 'Tên quốc gia / khu vực (VD: Nhật Bản)'
+        required: true
+        default: 'Nhật Bản'
+      country_en:
+        description: 'Từ khóa tìm ảnh phong cảnh tiếng Anh (VD: Japan Tokyo Mount Fuji)'
+        required: true
+        default: 'Japan Tokyo Mount Fuji'
+      carriers:
+        description: 'Nhà mạng bản địa (VD: SoftBank / KDDI)'
+        required: true
+        default: 'SoftBank / KDDI'
+      min_price:
+        description: 'Giá thấp nhất (VD: 28.000đ)'
+        required: true
+        default: '28.000đ'
+      promo_code:
+        description: 'Mã ưu đãi'
+        required: false
+        default: 'ESIM10'
+      product_url:
+        description: 'Link sản phẩm esimalls.com'
+        required: false
+        default: 'https://esimalls.com/esim/esim-nhat-ban'
+      voice:
+        description: 'Giọng đọc tiếng Việt'
+        required: false
+        default: 'vi-VN-HoaiMyNeural'
+        type: choice
+        options:
+          - vi-VN-HoaiMyNeural
+          - vi-VN-NamMinhNeural
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Node dependencies
+        run: npm install
+
+      - name: Install edge-tts (Free Vietnamese Neural Voice)
+        run: pip install --quiet edge-tts
+
+      - name: Prepare voiceover, subtitles & Wikimedia images
+        env:
+          COUNTRY: ${{ inputs.country }}
+          COUNTRY_EN: ${{ inputs.country_en }}
+          CARRIERS: ${{ inputs.carriers }}
+          MIN_PRICE: ${{ inputs.min_price }}
+          PROMO_CODE: ${{ inputs.promo_code }}
+          PRODUCT_URL: ${{ inputs.product_url }}
+          VOICE: ${{ inputs.voice }}
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: node scripts/prepare-assets.mjs
+
+      - name: Render 1080x1920 MP4 with Remotion
+        run: npm run render
+
+      - name: Upload MP4 Artifact for Preview / Download
+        uses: actions/upload-artifact@v4
+        with:
+          name: esim-short-video
+          path: out/short.mp4
+          retention-days: 7
+
+      - name: Upload to YouTube (if YOUTUBE_* secrets configured)
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY: 'private'
+        run: node scripts/upload-youtube.mjs
