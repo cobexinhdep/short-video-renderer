@@ -74,7 +74,7 @@ Dựa trên hướng dẫn sáng tạo kịch bản 5 phân cảnh 60-75 giây �
       "second_start": 55,
       "duration_sec": 15,
       "visual_query": "từ khóa tiếng Anh tìm clip Pixabay cho cảnh 5",
-      "voiceover": "Lời thoại CTA nhắc đặt ngay tại esimalls chấm com, mã ${PROMO_CODE}, hotline Zalo ${HOTLINE}",
+      "voiceover": "Lời thoại CTA nhắc đặt ngay tại esimalls chấm com, hotline Zalo ${HOTLINE} (KHÔNG nhắc mã giảm giá hay ESIM10)",
       "on_screen_text": "Chữ ngắn có icon"
     }
   ],
@@ -192,8 +192,8 @@ async function generateVideoScript() {
         second_start: 55,
         duration_sec: 15,
         visual_query: `${COUNTRY_EN} night skyline`,
-        voiceover: `Đặt ngay tại esimalls chấm com trước giờ bay và nhập mã ${PROMO_CODE} để nhận ưu đãi. Cần tư vấn gói phù hợp, nhắn Zalo 0 9 4 5, 9 0 0, 2 8 5 để đội ngũ esimalls hỗ trợ ngay nhé!`,
-        on_screen_text: `🎁 Mã ${PROMO_CODE} • esimalls.com`,
+        voiceover: `Đặt ngay tại esimalls chấm com trước giờ bay để nhận mã QR tự động. Cần tư vấn gói phù hợp, nhắn Zalo 0 9 4 5, 9 0 0, 2 8 5 để đội ngũ esimalls hỗ trợ ngay nhé!`,
+        on_screen_text: `🌐 Đặt ngay tại esimalls.com`,
       },
     ],
     hashtags: ['#esim', '#dulich', '#esimalls', '#Shorts'],
@@ -209,8 +209,8 @@ async function generateVideoScript() {
     `- Ứng dụng / Nhu cầu phổ biến: ${POPULAR_APPS}`,
     `- Các gói cước & Giá khởi điểm: Gói eSIM ${COUNTRY} chỉ từ ${MIN_PRICE}`,
     `- Điểm nhấn đặc thù: ${HIGHLIGHTS}`,
-    `- Mã ưu đãi: ${PROMO_CODE}`,
     `- Website: esimalls.com | Hotline / Zalo: ${HOTLINE}`,
+    '- Lưu ý: KHÔNG nhắc mã giảm giá hay mã ưu đãi.',
   ].join('\n');
 
   const fullSystemPrompt = `${TEMPLATE_PROMPT}\n\n${JSON_BRIDGE_INSTRUCTIONS}`;

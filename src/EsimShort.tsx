@@ -524,7 +524,7 @@ export const EsimShort: React.FC<EsimShortProps> = ({
                 background: 'linear-gradient(135deg, #e11d48 0%, #f97316 100%)',
                 color: '#ffffff',
                 borderRadius: 999,
-                padding: '20px 48px',
+                padding: '20px 56px',
                 fontSize: 40,
                 fontWeight: 900,
                 boxShadow: '0 14px 34px rgba(225,29,72,0.45)',
@@ -533,7 +533,7 @@ export const EsimShort: React.FC<EsimShortProps> = ({
                 gap: 12,
               }}
             >
-              <span>MUA NGAY • MÃ {promoCode}</span>
+              <span>MUA NGAY</span>
               <span style={{ display: 'inline-block', transform: `translateY(${bounceArrowY}px)` }}>👇</span>
             </div>
 

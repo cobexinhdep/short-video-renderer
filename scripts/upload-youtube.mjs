@@ -44,7 +44,7 @@ async function getAccessToken() {
   const description = [
     `Mua eSIM du lịch ${props.country} tốc độ cao 4G/5G (${props.carriers}) nhận mã QR tự động sau 1 phút:`,
     `👉 ${props.productUrl}?utm_source=youtube&utm_medium=shorts`,
-    `🎁 Nhập mã ưu đãi: ${props.promoCode}`,
+    `📞 Hotline / Zalo: ${props.hotline || '0945.900.285'}`,
     '',
     hashtagsLine,
   ].join('\n');
