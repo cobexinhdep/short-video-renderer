@@ -23,6 +23,14 @@ on:
         description: 'Mã ưu đãi'
         required: false
         default: 'ESIM10'
+      landmarks:
+        description: 'Sân bay / Địa danh đặc trưng (VD: sân bay Narita, Tokyo, Núi Phú Sĩ)'
+        required: false
+        default: 'sân bay Narita, Tokyo, Núi Phú Sĩ'
+      popular_apps:
+        description: 'Ứng dụng phổ biến tại nước đó'
+        required: false
+        default: 'Google Maps, đặt xe, thanh toán, lướt TikTok'
       product_url:
         description: 'Link sản phẩm esimalls.com'
         required: false
@@ -39,7 +47,7 @@ on:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -62,6 +70,8 @@ jobs:
           CARRIERS: ${{ inputs.carriers }}
           MIN_PRICE: ${{ inputs.min_price }}
           PROMO_CODE: ${{ inputs.promo_code }}
+          LANDMARKS: ${{ inputs.landmarks }}
+          POPULAR_APPS: ${{ inputs.popular_apps }}
           PRODUCT_URL: ${{ inputs.product_url }}
           VOICE: ${{ inputs.voice }}
           GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
