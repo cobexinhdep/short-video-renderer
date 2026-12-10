@@ -4,15 +4,19 @@ import path from 'path';
 const CLIENT_ID = (process.env.YOUTUBE_CLIENT_ID || '').trim();
 const CLIENT_SECRET = (process.env.YOUTUBE_CLIENT_SECRET || '').trim();
 const REFRESH_TOKEN = (process.env.YOUTUBE_REFRESH_TOKEN || '').trim();
-const PRIVACY = (process.env.YOUTUBE_PRIVACY || 'private').trim(); // 'private' | 'unlisted' | 'public'
+const PRIVACY = (process.env.YOUTUBE_PRIVACY || 'public').trim(); // 'public' | 'unlisted' | 'private'
 const VIDEO_JOB_ID = (process.env.VIDEO_JOB_ID || '').trim();
 const CALLBACK_URL = (process.env.CALLBACK_URL || '').trim();
 const CALLBACK_SECRET = (process.env.CALLBACK_SECRET || '').trim();
 
 async function notifyWebhook(payload) {
-  if (!CALLBACK_URL || !VIDEO_JOB_ID || !CALLBACK_SECRET) return;
+  if (!CALLBACK_URL || !VIDEO_JOB_ID) return;
+  if (!CALLBACK_SECRET) {
+    console.warn('Skipping webhook callback: CALLBACK_SECRET is not set in GitHub Repository Secrets.');
+    return;
+  }
   try {
-    await fetch(CALLBACK_URL, {
+    const res = await fetch(CALLBACK_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -21,6 +25,7 @@ async function notifyWebhook(payload) {
       body: JSON.stringify({ videoJobId: VIDEO_JOB_ID, ...payload }),
       signal: AbortSignal.timeout(15000),
     });
+    console.log('Webhook callback response:', res.status, await res.text());
   } catch (err) {
     console.warn('Webhook callback failed:', err.message);
   }

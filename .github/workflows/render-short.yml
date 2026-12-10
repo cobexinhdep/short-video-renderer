@@ -46,12 +46,12 @@ on:
       privacy:
         description: 'Chế độ hiển thị YouTube'
         required: false
-        default: 'private'
+        default: 'public'
         type: choice
         options:
-          - private
-          - unlisted
           - public
+          - unlisted
+          - private
       video_job_id:
         description: 'ID bản ghi YoutubeVideo trên esimalls.com (tự động truyền)'
         required: false
@@ -99,20 +99,25 @@ jobs:
       - name: Render 1920x1080 (16:9) MP4 with Remotion
         run: npm run render
 
-      - name: Upload MP4 Artifact for Preview / Download
-        uses: actions/upload-artifact@v4
-        with:
-          name: esim-short-video
-          path: out/short.mp4
-          retention-days: 7
-
       - name: Upload to YouTube (if YOUTUBE_* secrets configured)
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          YOUTUBE_PRIVACY: ${{ inputs.privacy || 'private' }}
+          YOUTUBE_PRIVACY: ${{ inputs.privacy || 'public' }}
           VIDEO_JOB_ID: ${{ inputs.video_job_id }}
           CALLBACK_URL: ${{ inputs.callback_url }}
           CALLBACK_SECRET: ${{ secrets.CALLBACK_SECRET }}
         run: node scripts/upload-youtube.mjs
+
+      - name: Upload MP4 Artifact only if YouTube upload failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esim-short-video-failed
+          path: out/short.mp4
+          retention-days: 1
+
+      - name: Cleanup rendered files
+        if: always()
+        run: rm -rf out/short.mp4 public/clip-*.mp4 public/slide-*.jpg public/voice.mp3 public/voice.vtt public/bgm.mp3
