@@ -5,6 +5,26 @@ const CLIENT_ID = (process.env.YOUTUBE_CLIENT_ID || '').trim();
 const CLIENT_SECRET = (process.env.YOUTUBE_CLIENT_SECRET || '').trim();
 const REFRESH_TOKEN = (process.env.YOUTUBE_REFRESH_TOKEN || '').trim();
 const PRIVACY = (process.env.YOUTUBE_PRIVACY || 'private').trim(); // 'private' | 'unlisted' | 'public'
+const VIDEO_JOB_ID = (process.env.VIDEO_JOB_ID || '').trim();
+const CALLBACK_URL = (process.env.CALLBACK_URL || '').trim();
+const CALLBACK_SECRET = (process.env.CALLBACK_SECRET || '').trim();
+
+async function notifyWebhook(payload) {
+  if (!CALLBACK_URL || !VIDEO_JOB_ID || !CALLBACK_SECRET) return;
+  try {
+    await fetch(CALLBACK_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-cron-secret': CALLBACK_SECRET,
+      },
+      body: JSON.stringify({ videoJobId: VIDEO_JOB_ID, ...payload }),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (err) {
+    console.warn('Webhook callback failed:', err.message);
+  }
+}
 
 if (!CLIENT_ID || !CLIENT_SECRET || !REFRESH_TOKEN) {
   console.log('Skipping YouTube upload (YOUTUBE_* secrets not configured yet).');
@@ -89,8 +109,12 @@ async function getAccessToken() {
 
   const data = await uploadRes.json();
   if (!uploadRes.ok || !data.id) {
-    throw new Error(`YouTube upload failed (${uploadRes.status}): ${JSON.stringify(data)}`);
+    const errMsg = `YouTube upload failed (${uploadRes.status}): ${JSON.stringify(data)}`;
+    await notifyWebhook({ status: 'failed', error: errMsg });
+    throw new Error(errMsg);
   }
 
-  console.log(`Uploaded 16:9 YouTube video: https://youtube.com/watch?v=${data.id}`);
+  const youtubeUrl = `https://youtube.com/watch?v=${data.id}`;
+  console.log(`Uploaded 16:9 YouTube video: ${youtubeUrl}`);
+  await notifyWebhook({ status: 'published', youtubeVideoId: data.id, youtubeUrl });
 })();

@@ -43,6 +43,23 @@ on:
         options:
           - vi-VN-HoaiMyNeural
           - vi-VN-NamMinhNeural
+      privacy:
+        description: 'Chế độ hiển thị YouTube'
+        required: false
+        default: 'private'
+        type: choice
+        options:
+          - private
+          - unlisted
+          - public
+      video_job_id:
+        description: 'ID bản ghi YoutubeVideo trên esimalls.com (tự động truyền)'
+        required: false
+        default: ''
+      callback_url:
+        description: 'Webhook URL cập nhật trạng thái về esimalls.com'
+        required: false
+        default: ''
 
 jobs:
   render:
@@ -94,5 +111,8 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          YOUTUBE_PRIVACY: 'private'
+          YOUTUBE_PRIVACY: ${{ inputs.privacy || 'private' }}
+          VIDEO_JOB_ID: ${{ inputs.video_job_id }}
+          CALLBACK_URL: ${{ inputs.callback_url }}
+          CALLBACK_SECRET: ${{ secrets.CALLBACK_SECRET }}
         run: node scripts/upload-youtube.mjs
