@@ -35,16 +35,15 @@ async function getAccessToken() {
 
 (async () => {
   const accessToken = await getAccessToken();
-  const baseTitle = props.title || `eSIM Du Lịch ${props.country} 4G/5G Chỉ Từ ${props.minPrice}`;
-  const title = (baseTitle.includes('#Shorts') ? baseTitle : `${baseTitle} #Shorts`).slice(0, 100);
+  const title = (props.title || `eSIM Du Lịch ${props.country} 4G/5G Chỉ Từ ${props.minPrice} | ESIMALLS.COM`).slice(0, 100);
   const hashtagsLine = Array.isArray(props.hashtags) && props.hashtags.length > 0
-    ? props.hashtags.join(' ')
-    : `#esim #dulich #esimalls #Shorts`;
+    ? props.hashtags.filter((t) => !/^#shorts$/i.test(t)).join(' ')
+    : '#esim #dulich #esimalls';
 
   const description = [
-    `Mua eSIM du lịch ${props.country} tốc độ cao 4G/5G (${props.carriers}) nhận mã QR tự động sau 1 phút:`,
-    `👉 ${props.productUrl}?utm_source=youtube&utm_medium=shorts`,
-    `📞 Hotline / Zalo: ${props.hotline || '0945.900.285'}`,
+    `Mua eSIM du lịch ${props.country} tốc độ cao 4G/5G (${props.carriers}) nhận mã QR qua Email trong 5 phút:`,
+    `👉 ${props.productUrl}?utm_source=youtube&utm_medium=video`,
+    `📞 Hotline / Zalo tư vấn 24/7: ${props.hotline || '0945.900.285'}`,
     '',
     hashtagsLine,
   ].join('\n');
@@ -93,5 +92,5 @@ async function getAccessToken() {
     throw new Error(`YouTube upload failed (${uploadRes.status}): ${JSON.stringify(data)}`);
   }
 
-  console.log(`Uploaded to YouTube: https://youtube.com/shorts/${data.id}`);
+  console.log(`Uploaded 16:9 YouTube video: https://youtube.com/watch?v=${data.id}`);
 })();

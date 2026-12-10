@@ -18,9 +18,9 @@ export interface EsimShortProps {
   title: string;
   hook_3s: string;
   country: string;
+  airport: string;
   carriers: string;
   minPrice: string;
-  promoCode: string;
   hotline: string;
   productUrl: string;
   benefits: string[];

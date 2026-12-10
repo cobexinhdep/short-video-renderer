@@ -19,18 +19,18 @@ on:
         description: 'Giá thấp nhất (VD: 28.000đ)'
         required: true
         default: '28.000đ'
-      promo_code:
-        description: 'Mã ưu đãi'
+      airport:
+        description: 'Sân bay nhập cảnh (VD: Sân bay Narita / Sân bay Incheon)'
         required: false
-        default: 'ESIM10'
+        default: 'Sân bay Narita'
       landmarks:
-        description: 'Sân bay / Địa danh đặc trưng (VD: sân bay Narita, Tokyo, Núi Phú Sĩ)'
+        description: 'Các điểm du lịch nổi bật'
         required: false
-        default: 'sân bay Narita, Tokyo, Núi Phú Sĩ'
+        default: 'Tokyo, Núi Phú Sĩ, Kyoto'
       popular_apps:
         description: 'Ứng dụng phổ biến tại nước đó'
         required: false
-        default: 'Google Maps, đặt xe, thanh toán, lướt TikTok'
+        default: 'Google Maps, gọi xe, dịch thuật, xem video, livestream'
       product_url:
         description: 'Link sản phẩm esimalls.com'
         required: false
@@ -69,7 +69,7 @@ jobs:
           COUNTRY_EN: ${{ inputs.country_en }}
           CARRIERS: ${{ inputs.carriers }}
           MIN_PRICE: ${{ inputs.min_price }}
-          PROMO_CODE: ${{ inputs.promo_code }}
+          AIRPORT: ${{ inputs.airport }}
           LANDMARKS: ${{ inputs.landmarks }}
           POPULAR_APPS: ${{ inputs.popular_apps }}
           PRODUCT_URL: ${{ inputs.product_url }}
@@ -79,7 +79,7 @@ jobs:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: node scripts/prepare-assets.mjs
 
-      - name: Render 1080x1920 MP4 with Remotion
+      - name: Render 1920x1080 (16:9) MP4 with Remotion
         run: npm run render
 
       - name: Upload MP4 Artifact for Preview / Download

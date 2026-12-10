@@ -4,15 +4,15 @@ import { execFileSync } from 'child_process';
 
 const COUNTRY = (process.env.COUNTRY || 'Nhật Bản').trim();
 const COUNTRY_EN = (process.env.COUNTRY_EN || 'Japan Tokyo Mount Fuji').trim();
+const AIRPORT = (process.env.AIRPORT || `Sân bay ${COUNTRY}`).trim();
 const LANDMARKS = (process.env.LANDMARKS || COUNTRY_EN).trim();
-const POPULAR_APPS = (process.env.POPULAR_APPS || 'Google Maps, đặt xe, thanh toán, lướt TikTok').trim();
+const POPULAR_APPS = (process.env.POPULAR_APPS || 'Google Maps, gọi xe, dịch thuật, xem video, livestream').trim();
 const CARRIERS = (process.env.CARRIERS || 'SoftBank / KDDI').trim();
 const MIN_PRICE = (process.env.MIN_PRICE || '28.000đ').trim();
 const HIGHLIGHTS = (
   process.env.HIGHLIGHTS ||
-  `Sóng 4G/5G ${CARRIERS} mạnh, giao mã QR qua Email trong 5 phút, hoàn tiền 100% nếu lỗi`
+  'Nhận mã QR qua Email trong 5 phút, không cần thủ tục hộ chiếu rườm rà, không tháo SIM gốc, hoàn tiền 100% nếu lỗi'
 ).trim();
-const PROMO_CODE = (process.env.PROMO_CODE || 'ESIM10').trim();
 const HOTLINE = (process.env.HOTLINE || '0945.900.285').trim();
 const PRODUCT_URL = (process.env.PRODUCT_URL || 'https://esimalls.com').trim();
 const VOICE = (process.env.VOICE || 'vi-VN-HoaiMyNeural').trim();
@@ -31,56 +31,56 @@ const TEMPLATE_PROMPT = fs.existsSync(TEMPLATE_PATH)
   : '';
 
 const JSON_BRIDGE_INSTRUCTIONS = `
-Dựa trên hướng dẫn sáng tạo kịch bản 5 phân cảnh 60-75 giây ở trên, hãy xuất kết quả dưới dạng DUY NHẤT 1 JSON hợp lệ (không markdown, không giải thích) để hệ thống tự động dựng video Remotion:
+Dựa trên mô tả kịch bản video quảng cáo ngang 16:9 YouTube (60-75 giây) ở trên, hãy xuất kết quả dưới dạng DUY NHẤT 1 JSON hợp lệ (không markdown, không giải thích):
 {
-  "title": "string (tối đa 80 ký tự)",
+  "title": "string (tối đa 85 ký tự chuẩn SEO YouTube)",
   "hook_3s": "string",
-  "benefits": ["lợi ích 1 ngắn gọn", "lợi ích 2 ngắn gọn", "lợi ích 3 ngắn gọn"],
+  "benefits": ["4G/5G Tốc độ cao", "Không cần hộ chiếu", "Nhận mã QR qua Email trong 5 phút"],
   "scenes": [
     {
       "phase": "hook",
       "second_start": 0,
       "duration_sec": 8,
-      "visual_query": "từ khóa tiếng Anh tìm clip Pixabay cho cảnh 1",
-      "voiceover": "Lời thoại tự nhiên cho phân cảnh 1 (không chứa ký tự đặc biệt hay chỉ dẫn quay)",
-      "on_screen_text": "Chữ ngắn có icon hiển thị giữa màn hình"
+      "visual_query": "từ khóa tiếng Anh tìm clip ngang 16:9 Pixabay cảnh sân bay",
+      "voiceover": "Lời thoại tự nhiên phân cảnh 1 (0:00-0:08 Hook)",
+      "on_screen_text": "HẠ CÁNH ${AIRPORT.toUpperCase()} SỢ MẤT MẠNG?"
     },
     {
       "phase": "solution",
       "second_start": 8,
       "duration_sec": 14,
-      "visual_query": "từ khóa tiếng Anh tìm clip Pixabay cho cảnh 2",
-      "voiceover": "Lời thoại tự nhiên cho phân cảnh 2",
-      "on_screen_text": "Chữ ngắn có icon hiển thị giữa màn hình"
+      "visual_query": "từ khóa tiếng Anh tìm clip ngang 16:9 Pixabay cảnh dùng điện thoại du lịch",
+      "voiceover": "Lời thoại tự nhiên phân cảnh 2 (0:08-0:22 Giải pháp quét QR cài đặt)",
+      "on_screen_text": "eSIM DU LỊCH ${COUNTRY.toUpperCase()} - BẬT LÀ DÙNG"
     },
     {
       "phase": "benefits",
       "second_start": 22,
       "duration_sec": 20,
-      "visual_query": "từ khóa tiếng Anh tìm clip Pixabay cho cảnh 3",
-      "voiceover": "Lời thoại tự nhiên cho phân cảnh 3 (3 lợi ích chính)",
-      "on_screen_text": "Chữ ngắn có icon"
+      "visual_query": "từ khóa tiếng Anh tìm clip ngang 16:9 Pixabay địa danh nổi bật",
+      "voiceover": "Lời thoại tự nhiên phân cảnh 3 (0:22-0:42 3 Lợi ích chính & ứng dụng phổ biến)",
+      "on_screen_text": "4G/5G Tốc độ cao • Không cần hộ chiếu"
     },
     {
       "phase": "check_price",
       "second_start": 42,
       "duration_sec": 13,
-      "visual_query": "từ khóa tiếng Anh tìm clip Pixabay cho cảnh 4",
-      "voiceover": "Lời thoại tự nhiên hướng dẫn bấm *#06# kiểm tra EID & giá từ ${MIN_PRICE}",
-      "on_screen_text": "Chữ ngắn có icon"
+      "visual_query": "từ khóa tiếng Anh tìm clip ngang 16:9 Pixabay cảnh du lịch đẹp",
+      "voiceover": "Lời thoại tự nhiên phân cảnh 4 (0:42-0:55 bấm *#06# hiện EID, giá chỉ từ ${MIN_PRICE}, hoàn tiền 100%)",
+      "on_screen_text": "Giá chỉ từ ${MIN_PRICE} • Hoàn tiền 100%"
     },
     {
       "phase": "cta",
       "second_start": 55,
       "duration_sec": 15,
-      "visual_query": "từ khóa tiếng Anh tìm clip Pixabay cho cảnh 5",
-      "voiceover": "Lời thoại CTA nhắc đặt ngay tại esimalls chấm com, hotline Zalo ${HOTLINE} (KHÔNG nhắc mã giảm giá hay ESIM10)",
-      "on_screen_text": "Chữ ngắn có icon"
+      "visual_query": "từ khóa tiếng Anh tìm clip ngang 16:9 Pixabay toàn cảnh thành phố",
+      "voiceover": "Lời thoại CTA nhắc đặt ngay tại esimalls chấm com và Hotline Zalo ${HOTLINE} (KHÔNG nhắc mã giảm giá hay ESIM10)",
+      "on_screen_text": "esimalls.com | Hotline/Zalo: ${HOTLINE}"
     }
   ],
-  "hashtags": ["#esim", "#dulich", "#esimalls", "#Shorts"]
+  "hashtags": ["#esim", "#dulich", "#esimalls"]
 }
-QUAN TRỌNG: Tổng lời thoại 5 phân cảnh khoảng 145-185 từ tiếng Việt (~60-72 giây đọc tự nhiên), giá cước khớp 100% dữ liệu đầu vào.`;
+QUAN TRỌNG: Tổng lời thoại 5 phân cảnh khoảng 145-185 từ tiếng Việt (~60-72 giây đọc tự nhiên), không chứa ký tự đặc biệt hay chỉ dẫn cảnh quay, giá cước khớp 100% dữ liệu đầu vào.`;
 
 function parseVttTime(ts) {
   const parts = ts.replace(',', '.').split(':');
@@ -90,7 +90,7 @@ function parseVttTime(ts) {
   return Number(parts[0]) * 60 + Number(parts[1]);
 }
 
-function parseVttToKaraokeChunks(vttContent, maxWordsPerChunk = 4) {
+function parseVttToKaraokeChunks(vttContent, maxWordsPerChunk = 7) {
   const blocks = vttContent.replace(/\r/g, '').split(/\n\n+/);
   const chunks = [];
 
@@ -112,7 +112,7 @@ function parseVttToKaraokeChunks(vttContent, maxWordsPerChunk = 4) {
     }
 
     const totalSubChunks = Math.ceil(words.length / maxWordsPerChunk);
-    const sliceDur = Math.max(0.35, (endSec - startSec) / totalSubChunks);
+    const sliceDur = Math.max(0.5, (endSec - startSec) / totalSubChunks);
     for (let i = 0; i < totalSubChunks; i++) {
       const part = words.slice(i * maxWordsPerChunk, (i + 1) * maxWordsPerChunk).join(' ');
       if (!part) continue;
@@ -147,70 +147,70 @@ async function generateVideoScript() {
   }
 
   const defaultScript = {
-    title: `eSIM Du Lịch ${COUNTRY} 4G/5G Chỉ Từ ${MIN_PRICE} | ESIMALLS`.slice(0, 80),
-    hook_3s: `✈️ Hạ cánh ${COUNTRY} mà mất mạng?`,
+    title: `eSIM Du Lịch ${COUNTRY} 4G/5G Chỉ Từ ${MIN_PRICE} | ESIMALLS.COM`.slice(0, 85),
+    hook_3s: `HẠ CÁNH ${AIRPORT.toUpperCase()} SỢ MẤT MẠNG?`,
     benefits: [
-      `📶 Sóng 4G/5G mạnh từ ${CARRIERS}`,
-      '⚡ Nhận mã QR qua Email trong 5 phút',
-      `🛡️ Giá từ ${MIN_PRICE} • Hoàn tiền 100% nếu lỗi`,
+      `4G/5G Tốc độ cao (${CARRIERS})`,
+      'Không cần thủ tục hộ chiếu rườm rà',
+      'Nhận mã QR qua Email trong 5 phút',
     ],
     scenes: [
       {
         phase: 'hook',
         second_start: 0,
         duration_sec: 8,
-        visual_query: `${COUNTRY_EN} airport arrival`,
-        voiceover: `Chuẩn bị đi ${COUNTRY} mà bạn vẫn lo vừa hạ cánh đã mất mạng, không mở được bản đồ hay đặt xe về khách sạn?`,
-        on_screen_text: `✈️ Đi ${COUNTRY} đừng để mất mạng!`,
+        visual_query: `${COUNTRY_EN} airport terminal`,
+        voiceover: `Vừa hạ cánh xuống ${AIRPORT} mà điện thoại chưa có mạng để mở bản đồ hay gọi xe thì đúng là mất vui ngay từ phút đầu.`,
+        on_screen_text: `HẠ CÁNH ${AIRPORT.toUpperCase()} SỢ MẤT MẠNG?`,
       },
       {
         phase: 'solution',
         second_start: 8,
         duration_sec: 14,
-        visual_query: `smartphone travel airport`,
-        voiceover: `Bỏ ngay cảnh xếp hàng mua sim ở sân bay hay trả phí chuyển vùng quốc tế đắt đỏ. Với eSIM du lịch ${COUNTRY} tại esimalls chấm com, bạn chỉ cần quét mã QR nhận qua Email trong 5 phút là có mạng ngay lập tức.`,
-        on_screen_text: '⚡ Nhận mã QR qua Email trong 5 phút',
+        visual_query: 'traveler using smartphone airport',
+        voiceover: `Đừng tốn thời gian xếp hàng mua sim vật lý hay trả phí chuyển vùng đắt đỏ. Với eSIM du lịch ${COUNTRY} tại esimalls chấm com, bạn nhận mã QR qua Email chỉ trong 5 phút, quét cài trực tiếp không cần tháo sim gốc.`,
+        on_screen_text: `eSIM DU LỊCH ${COUNTRY.toUpperCase()} - BẬT LÀ DÙNG`,
       },
       {
         phase: 'benefits',
         second_start: 22,
         duration_sec: 20,
-        visual_query: `${COUNTRY_EN} city street`,
-        voiceover: `Ba lý do ai đi ${COUNTRY} cũng chọn esimalls. Thứ nhất, kết nối thẳng nhà mạng ${CARRIERS} tốc độ cao 4G 5G, dùng ${POPULAR_APPS} siêu mượt. Thứ hai, không cần tháo sim vật lý, vẫn giữ nguyên số Việt Nam nhận OTP ngân hàng. Thứ ba, hỗ trợ kỹ thuật 24 trên 7 và hoàn tiền 100 phần trăm nếu lỗi.`,
-        on_screen_text: `📶 4G/5G ${CARRIERS} siêu tốc`,
+        visual_query: `${COUNTRY_EN} famous landmark street`,
+        voiceover: `Thoải mái khám phá ${LANDMARKS} với sóng 4G 5G tốc độ cao từ ${CARRIERS}, lướt ${POPULAR_APPS} siêu mượt. Đặc biệt không cần thủ tục hộ chiếu rườm rà, vẫn giữ nguyên sim Việt Nam để nhận mã OTP ngân hàng mọi lúc.`,
+        on_screen_text: `4G/5G Tốc độ cao • Không cần hộ chiếu`,
       },
       {
         phase: 'check_price',
         second_start: 42,
         duration_sec: 13,
-        visual_query: `${COUNTRY_EN} landmark landscape`,
-        voiceover: `Kiểm tra máy hỗ trợ eSIM cực dễ, chỉ cần bấm sao thăng 0 6 thăng, thấy dòng mã EID là dùng được ngay. Giá gói eSIM ${COUNTRY} siêu tiết kiệm chỉ từ ${MIN_PRICE}.`,
-        on_screen_text: `💰 Chỉ từ ${MIN_PRICE} • Bấm *#06# kiểm tra`,
+        visual_query: `${COUNTRY_EN} scenic landscape travel`,
+        voiceover: `Kiểm tra máy hỗ trợ eSIM cực nhanh bằng cách bấm sao thăng 0 6 thăng, thấy dòng mã EID là dùng được ngay. Gói cước ${COUNTRY} đa dạng, giá chỉ từ ${MIN_PRICE}, cam kết bảo hành và hoàn tiền 100 phần trăm nếu lỗi.`,
+        on_screen_text: `Giá chỉ từ ${MIN_PRICE} • Hoàn tiền 100%`,
       },
       {
         phase: 'cta',
         second_start: 55,
         duration_sec: 15,
-        visual_query: `${COUNTRY_EN} night skyline`,
-        voiceover: `Đặt ngay tại esimalls chấm com trước giờ bay để nhận mã QR tự động. Cần tư vấn gói phù hợp, nhắn Zalo 0 9 4 5, 9 0 0, 2 8 5 để đội ngũ esimalls hỗ trợ ngay nhé!`,
-        on_screen_text: `🌐 Đặt ngay tại esimalls.com`,
+        visual_query: `${COUNTRY_EN} city skyline sunset`,
+        voiceover: `Đặt trước eSIM ngay hôm nay tại esimalls chấm com để chuyến đi ${COUNTRY} trọn vẹn nhất. Cần tư vấn chọn gói phù hợp, nhắn ngay Hotline Zalo 0 9 4 5, 9 0 0, 2 8 5 để được hỗ trợ 24 trên 7 nhé!`,
+        on_screen_text: `esimalls.com | Hotline/Zalo: ${HOTLINE}`,
       },
     ],
-    hashtags: ['#esim', '#dulich', '#esimalls', '#Shorts'],
+    hashtags: ['#esim', '#dulich', '#esimalls'],
   };
 
   if (!OPENAI_KEY && !GEMINI_KEY) return defaultScript;
 
   const filledInput = [
     '=== THÔNG TIN ĐẦU VÀO THỰC TẾ ===',
-    `- Quốc gia / Khu vực: ${COUNTRY}`,
-    `- Link sản phẩm: ${PRODUCT_URL}`,
-    `- Sân bay / Địa danh đặc trưng: ${LANDMARKS}`,
-    `- Ứng dụng / Nhu cầu phổ biến: ${POPULAR_APPS}`,
-    `- Các gói cước & Giá khởi điểm: Gói eSIM ${COUNTRY} chỉ từ ${MIN_PRICE}`,
-    `- Điểm nhấn đặc thù: ${HIGHLIGHTS}`,
-    `- Website: esimalls.com | Hotline / Zalo: ${HOTLINE}`,
-    '- Lưu ý: KHÔNG nhắc mã giảm giá hay mã ưu đãi.',
+    `1. Quốc gia / Khu vực: ${COUNTRY}`,
+    `2. Sân bay nhập cảnh: ${AIRPORT}`,
+    `3. Các điểm du lịch nổi bật: ${LANDMARKS}`,
+    `4. Ứng dụng & Nhu cầu sử dụng mạng: ${POPULAR_APPS}`,
+    `5. Thông tin gói cước & Giá khởi điểm: Gói eSIM ${COUNTRY} (${CARRIERS}), giá chỉ từ ${MIN_PRICE}`,
+    `6. Điểm nhấn dịch vụ: ${HIGHLIGHTS}`,
+    `7. Website & Hotline/Zalo: esimalls.com | ${HOTLINE}`,
+    '- Lưu ý: KHÔNG nhắc mã giảm giá hay ESIM10.',
   ].join('\n');
 
   const fullSystemPrompt = `${TEMPLATE_PROMPT}\n\n${JSON_BRIDGE_INSTRUCTIONS}`;
@@ -251,7 +251,7 @@ async function generateVideoScript() {
             {
               role: 'user',
               content: geminiDraft
-                ? `${filledInput}\n\nXào lại lời thoại mượt mà, tự nhiên như MC review thật từ bản nháp sau và trả về đúng JSON hợp lệ:\n${geminiDraft}`
+                ? `${filledInput}\n\nXào lại lời thoại mượt mà, tự nhiên như TVC chuyên nghiệp từ bản nháp sau và trả về đúng JSON hợp lệ:\n${geminiDraft}`
                 : filledInput,
             },
           ],
@@ -303,9 +303,11 @@ async function fetchOnePixabayVideo(query, filename) {
       const hits = Array.isArray(data?.hits) ? data.hits : [];
       for (const hit of hits) {
         if (!hit?.id || usedPixabayIds.has(hit.id)) continue;
-        const vidUrl = hit.videos?.medium?.url || hit.videos?.small?.url || hit.videos?.large?.url;
-        if (!vidUrl) continue;
-        const vidRes = await fetch(vidUrl, { signal: AbortSignal.timeout(30000) });
+        // Ưu tiên clip ngang 16:9 cho YouTube
+        const vidObj = hit.videos?.medium || hit.videos?.large || hit.videos?.small;
+        if (!vidObj?.url) continue;
+        if (vidObj.width && vidObj.height && vidObj.width < vidObj.height) continue;
+        const vidRes = await fetch(vidObj.url, { signal: AbortSignal.timeout(30000) });
         if (!vidRes.ok) continue;
         const buf = Buffer.from(await vidRes.arrayBuffer());
         if (buf.length < 100000) continue;
@@ -327,7 +329,7 @@ async function fetchOneWikimediaImage(query, filename) {
       const url =
         `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=15` +
         `&gsrsearch=${encodeURIComponent(`${q} filetype:bitmap`)}` +
-        `&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json`;
+        `&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1920&format=json`;
 
       const res = await fetch(url, {
         headers: { 'User-Agent': 'EsimallsVideoBot/1.0 (https://esimalls.com)' },
@@ -342,7 +344,8 @@ async function fetchOneWikimediaImage(query, filename) {
         if (!info) continue;
         const mime = String(info.mime || '');
         if (!mime.includes('jpeg') && !mime.includes('png')) continue;
-        if ((info.width || 0) < 700 || (info.height || 0) < 500) continue;
+        if ((info.width || 0) < 1000 || (info.height || 0) < 600) continue;
+        if (info.width < info.height) continue; // Ưu tiên ảnh ngang 16:9
         const imgUrl = info.thumburl || info.url;
         if (!imgUrl || usedUrls.has(imgUrl)) continue;
 
@@ -352,7 +355,7 @@ async function fetchOneWikimediaImage(query, filename) {
         });
         if (!imgRes.ok) continue;
         const buf = Buffer.from(await imgRes.arrayBuffer());
-        if (buf.length < 25000) continue;
+        if (buf.length < 30000) continue;
 
         usedUrls.add(imgUrl);
         fs.writeFileSync(path.join(PUBLIC_DIR, filename), buf);
@@ -422,14 +425,13 @@ function prepareBackgroundMusic(durationSec) {
   );
 
   const vttRaw = fs.readFileSync(vttPath, 'utf8');
-  const subtitles = parseVttToKaraokeChunks(vttRaw, 4);
-  const lastEnd = subtitles.length > 0 ? subtitles[subtitles.length - 1].endSec : 60;
+  const subtitles = parseVttToKaraokeChunks(vttRaw, 7);
+  const lastEnd = subtitles.length > 0 ? subtitles[subtitles.length - 1].endSec : 62;
   const totalDurationSec = Math.ceil(lastEnd + 2.5);
 
   const bgmFile = prepareBackgroundMusic(totalDurationSec);
   const customClips = getCustomClips();
 
-  // Phân bổ thời lượng 5 phân cảnh theo tỷ lệ số từ lời thoại từng cảnh (khớp cực sát âm thanh!)
   const phases = ['hook', 'solution', 'benefits', 'check_price', 'cta'];
   const weights = rawScenes.map((s) => {
     const wc = String(s.voiceover || '').trim().split(/\s+/).filter(Boolean).length;
@@ -444,10 +446,9 @@ function prepareBackgroundMusic(durationSec) {
     const s = rawScenes[i];
     const scaledDur =
       i === rawScenes.length - 1
-        ? Math.max(5, Number((totalDurationSec - cursorSec).toFixed(2)))
-        : Math.max(4, Number(((weights[i] / totalWeight) * totalDurationSec).toFixed(2)));
+        ? Math.max(6, Number((totalDurationSec - cursorSec).toFixed(2)))
+        : Math.max(5, Number(((weights[i] / totalWeight) * totalDurationSec).toFixed(2)));
 
-    // Nếu có sẵn clip người thật trong public/clips/ thì ưu tiên dùng cho cảnh 0 & 4, còn lại lấy Pixabay Video
     let vidFile = '';
     if (customClips.length > 0 && (i === 0 || i === rawScenes.length - 1)) {
       vidFile = customClips[i % customClips.length];
@@ -470,12 +471,12 @@ function prepareBackgroundMusic(durationSec) {
   }
 
   const props = {
-    title: String(script.title || `eSIM Du Lịch ${COUNTRY} Chỉ Từ ${MIN_PRICE}`).slice(0, 80),
+    title: String(script.title || `eSIM Du Lịch ${COUNTRY} Chỉ Từ ${MIN_PRICE} | ESIMALLS.COM`).slice(0, 85),
     hook_3s: String(script.hook_3s || '').trim(),
     country: COUNTRY,
+    airport: AIRPORT,
     carriers: CARRIERS,
     minPrice: MIN_PRICE,
-    promoCode: PROMO_CODE,
     hotline: HOTLINE,
     productUrl: PRODUCT_URL,
     benefits: Array.isArray(script.benefits) ? script.benefits.slice(0, 3) : [],
@@ -483,12 +484,12 @@ function prepareBackgroundMusic(durationSec) {
     subtitles,
     hashtags: Array.isArray(script.hashtags) && script.hashtags.length > 0
       ? script.hashtags
-      : ['#esim', '#dulich', '#esimalls', '#Shorts'],
+      : ['#esim', '#dulich', '#esimalls'],
     audioFile: 'voice.mp3',
     bgmFile,
     durationSec: totalDurationSec,
   };
 
   fs.writeFileSync(path.join(SRC_DIR, 'props.json'), JSON.stringify(props, null, 2), 'utf8');
-  console.log(`Prepared ${scenesWithMedia.length} scenes (${totalDurationSec}s) following template/video.html`);
+  console.log(`Prepared 16:9 YouTube video (${scenesWithMedia.length} scenes, ${totalDurationSec}s)`);
 })();
