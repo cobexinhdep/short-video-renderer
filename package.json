@@ -7,6 +7,7 @@
     "prepare-assets": "node scripts/prepare-assets.mjs",
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts EsimShort out/short.mp4 --props=src/props.json --codec=h264 --crf=22",
+    "render:vertical": "remotion render src/index.ts EsimShortVertical out/short-vertical.mp4 --props=src/props.json --codec=h264 --crf=22",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

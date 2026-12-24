@@ -6,6 +6,8 @@ import { EsimShortProps } from './types';
 const FPS = 30;
 const WIDTH = 1920;
 const HEIGHT = 1080;
+const VERTICAL_WIDTH = 1080;
+const VERTICAL_HEIGHT = 1920;
 
 const DEFAULT_PROPS: EsimShortProps = {
   title: 'eSIM Du Lịch Nhật Bản 4G/5G Chỉ Từ 28.000đ | ESIMALLS.COM',
@@ -40,23 +42,43 @@ const DEFAULT_PROPS: EsimShortProps = {
 
 export const RemotionRoot: React.FC = () => {
   return (
-    <Composition
-      id="EsimShort"
-      component={EsimShort}
-      fps={FPS}
-      width={WIDTH}
-      height={HEIGHT}
-      durationInFrames={Math.max(150, Math.ceil(DEFAULT_PROPS.durationSec * FPS))}
-      defaultProps={DEFAULT_PROPS}
-      calculateMetadata={({ props }: { props: EsimShortProps }) => {
-        const secs = Math.max(15, Math.min(95, Number(props.durationSec || 68)));
-        return {
-          durationInFrames: Math.ceil(secs * FPS),
-          fps: FPS,
-          width: WIDTH,
-          height: HEIGHT,
-        };
-      }}
-    />
+    <>
+      <Composition
+        id="EsimShort"
+        component={EsimShort}
+        fps={FPS}
+        width={WIDTH}
+        height={HEIGHT}
+        durationInFrames={Math.max(150, Math.ceil(DEFAULT_PROPS.durationSec * FPS))}
+        defaultProps={DEFAULT_PROPS}
+        calculateMetadata={({ props }: { props: EsimShortProps }) => {
+          const secs = Math.max(15, Math.min(95, Number(props.durationSec || 68)));
+          return {
+            durationInFrames: Math.ceil(secs * FPS),
+            fps: FPS,
+            width: WIDTH,
+            height: HEIGHT,
+          };
+        }}
+      />
+      <Composition
+        id="EsimShortVertical"
+        component={EsimShort}
+        fps={FPS}
+        width={VERTICAL_WIDTH}
+        height={VERTICAL_HEIGHT}
+        durationInFrames={Math.max(150, Math.ceil(DEFAULT_PROPS.durationSec * FPS))}
+        defaultProps={DEFAULT_PROPS}
+        calculateMetadata={({ props }: { props: EsimShortProps }) => {
+          const secs = Math.max(15, Math.min(95, Number(props.durationSec || 68)));
+          return {
+            durationInFrames: Math.ceil(secs * FPS),
+            fps: FPS,
+            width: VERTICAL_WIDTH,
+            height: VERTICAL_HEIGHT,
+          };
+        }}
+      />
+    </>
   );
 };

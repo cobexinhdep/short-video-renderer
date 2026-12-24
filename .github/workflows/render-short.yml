@@ -60,6 +60,23 @@ on:
         description: 'Webhook URL cập nhật trạng thái về esimalls.com'
         required: false
         default: ''
+      target_platform:
+        description: 'Nền tảng đăng video (both | youtube | tiktok)'
+        required: false
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - youtube
+          - tiktok
+      tiktok_mode:
+        description: 'Chế độ đăng TikTok (inbox = Nháp chưa Audit | direct = Đăng trực tiếp đã Audit)'
+        required: false
+        default: 'inbox'
+        type: choice
+        options:
+          - inbox
+          - direct
 
 jobs:
   render:
@@ -96,10 +113,12 @@ jobs:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: node scripts/prepare-assets.mjs
 
-      - name: Render 1920x1080 (16:9) MP4 with Remotion
+      - name: Render 1920x1080 (16:9) MP4 for YouTube
+        if: ${{ inputs.target_platform != 'tiktok' }}
         run: npm run render
 
       - name: Upload to YouTube (if YOUTUBE_* secrets configured)
+        if: ${{ inputs.target_platform != 'tiktok' }}
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
@@ -110,14 +129,33 @@ jobs:
           CALLBACK_SECRET: ${{ secrets.CALLBACK_SECRET }}
         run: node scripts/upload-youtube.mjs
 
-      - name: Upload MP4 Artifact only if YouTube upload failed
+      - name: Render 1080x1920 (9:16) Vertical MP4 for TikTok
+        if: ${{ inputs.target_platform != 'youtube' }}
+        run: npm run render:vertical
+
+      - name: Upload to TikTok (@esimalls)
+        if: ${{ inputs.target_platform != 'youtube' }}
+        env:
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          TIKTOK_POST_MODE: ${{ inputs.tiktok_mode || 'inbox' }}
+          TIKTOK_PROFILE_URL: https://www.tiktok.com/@esimalls
+          VIDEO_JOB_ID: ${{ inputs.video_job_id }}
+          CALLBACK_URL: ${{ inputs.callback_url }}
+          CALLBACK_SECRET: ${{ secrets.CALLBACK_SECRET }}
+        run: node scripts/upload-tiktok.mjs
+
+      - name: Upload MP4 Artifact only if upload failed
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: esim-short-video-failed
-          path: out/short.mp4
+          path: |
+            out/short.mp4
+            out/short-vertical.mp4
           retention-days: 1
 
       - name: Cleanup rendered files
         if: always()
-        run: rm -rf out/short.mp4 public/clip-*.mp4 public/slide-*.jpg public/voice.mp3 public/voice.vtt public/bgm.mp3
+        run: rm -rf out/short.mp4 out/short-vertical.mp4 public/clip-*.mp4 public/slide-*.jpg public/voice.mp3 public/voice.vtt public/bgm.mp3
