@@ -175,8 +175,8 @@ async function main() {
     if (!initResult.ok) {
       const errCode = String(initResult.json?.error?.code || '');
       const errMsg = String(initResult.json?.error?.message || '');
-      if (/unaudited|privacy|sandbox/i.test(`${errCode} ${errMsg}`)) {
-        console.log('[TikTok] App chưa Audit/Sandbox -> tự chuyển sang Direct Post chế độ SELF_ONLY (vẫn có đủ tiêu đề, mô tả & hashtags)...');
+      if (initResult.status === 403 || /unaudited|privacy|sandbox|guidelines/i.test(`${errCode} ${errMsg}`)) {
+        console.log('[TikTok] App chưa Audit/Sandbox -> thử Direct Post chế độ SELF_ONLY...');
         initResult = await requestInit('https://open.tiktokapis.com/v2/post/publish/video/init/', {
           post_info: {
             title: caption,
@@ -187,6 +187,16 @@ async function main() {
           },
           source_info: sourceInfo,
         });
+
+        // Nếu tài khoản @esimalls đang là Public Account thì TikTok Sandbox cũng chặn SELF_ONLY (403)
+        // -> tự động fallback về Inbox Draft để video vẫn lên thành công không bị fail!
+        if (!initResult.ok && initResult.status === 403) {
+          console.log('[TikTok] Tài khoản đang Public nên Sandbox chặn Direct Post -> tự fallback về Hộp thư nháp (Inbox)...');
+          console.log('[TikTok] Caption gợi ý để dán:\n' + caption);
+          initResult = await requestInit('https://open.tiktokapis.com/v2/post/publish/inbox/video/init/', {
+            source_info: sourceInfo,
+          });
+        }
       }
     }
   }
