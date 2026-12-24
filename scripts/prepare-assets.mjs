@@ -408,21 +408,27 @@ function prepareBackgroundMusic(durationSec) {
 
   console.log('Title:', script.title);
   console.log('Generating voiceover via edge-tts:', VOICE);
-  execFileSync(
-    'edge-tts',
-    [
-      '--voice',
-      VOICE,
-      '--rate=+6%',
-      '--text',
-      fullVoiceover,
-      '--write-media',
-      voicePath,
-      '--write-subtitles',
-      vttPath,
-    ],
-    { stdio: 'inherit' }
-  );
+  const edgeArgs = [
+    '--voice',
+    VOICE,
+    '--rate=+6%',
+    '--text',
+    fullVoiceover,
+    '--write-media',
+    voicePath,
+    '--write-subtitles',
+    vttPath,
+  ];
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      execFileSync('edge-tts', edgeArgs, { stdio: 'inherit' });
+      break;
+    } catch (err) {
+      if (attempt === 3) throw err;
+      console.warn(`[edge-tts] Lần ${attempt} thất bại, thử lại sau 3 giây...`);
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
 
   const vttRaw = fs.readFileSync(vttPath, 'utf8');
   const subtitles = parseVttToKaraokeChunks(vttRaw, 7);
