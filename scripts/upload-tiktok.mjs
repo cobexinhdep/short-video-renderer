@@ -7,8 +7,56 @@ const PROPS_PATH = path.resolve(process.cwd(), 'src/props.json');
 const CLIENT_KEY = (process.env.TIKTOK_CLIENT_KEY || '').trim();
 const CLIENT_SECRET = (process.env.TIKTOK_CLIENT_SECRET || '').trim();
 const REFRESH_TOKEN = (process.env.TIKTOK_REFRESH_TOKEN || '').trim();
-const POST_MODE = (process.env.TIKTOK_POST_MODE || 'inbox').trim().toLowerCase(); // 'inbox' | 'direct'
+const POST_MODE = (process.env.TIKTOK_POST_MODE || 'direct').trim().toLowerCase(); // 'direct' | 'inbox'
 const TIKTOK_PROFILE_URL = (process.env.TIKTOK_PROFILE_URL || 'https://www.tiktok.com/@esimalls').trim();
+
+function slugifyTag(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function buildTikTokCaption(props) {
+  const country = String(props.country || '').trim();
+  const carriers = String(props.carriers || '').trim();
+  const minPrice = String(props.minPrice || '').trim();
+  const hotline = String(props.hotline || '0945.900.285').trim();
+  const productUrl = String(props.productUrl || 'https://esimalls.com').trim();
+  const titleBase = String(
+    props.title || `eSIM Du Lịch ${country} 4G/5G Tốc Độ Cao | ESIMALLS.COM`
+  ).trim();
+
+  const descLines = [
+    `🌍 ${titleBase}`,
+    carriers ? `📶 Nhà mạng bản địa: ${carriers} (4G/5G siêu mượt)` : '📶 Sóng 4G/5G bản địa siêu mượt',
+    minPrice ? `💰 Giá chỉ từ ${minPrice} • Không cần tháo SIM Việt Nam` : '💰 Giá siêu tiết kiệm • Không cần tháo SIM Việt Nam',
+    `⚡ Nhận mã QR tự động qua Email trong 5 phút • Hỗ trợ 24/7: ${hotline}`,
+    `👉 Đặt eSIM ngay tại: ${productUrl}`,
+  ];
+
+  const baseTags = Array.isArray(props.hashtags)
+    ? props.hashtags.map((t) => (String(t).startsWith('#') ? String(t) : `#${t}`))
+    : [];
+  const countryTag = country ? `#esim${slugifyTag(country)}` : '';
+  const travelTag = country ? `#dulich${slugifyTag(country)}` : '';
+  const allTags = Array.from(
+    new Set([
+      ...baseTags,
+      countryTag,
+      travelTag,
+      '#esim',
+      '#esimdulich',
+      '#dulichtutuc',
+      '#esimalls',
+      '#simdulich',
+    ].filter(Boolean))
+  ).slice(0, 10);
+
+  return `${descLines.join('\n')}\n\n${allTags.join(' ')}`.trim().slice(0, 2200);
+}
 
 const VIDEO_JOB_ID = (process.env.VIDEO_JOB_ID || '').trim();
 const CALLBACK_URL = (process.env.CALLBACK_URL || '').trim();
@@ -71,9 +119,7 @@ async function main() {
     ? JSON.parse(fs.readFileSync(PROPS_PATH, 'utf8'))
     : {};
 
-  const titleBase = String(props.title || `eSIM Du Lịch ${props.country || ''} 4G/5G | ESIMALLS.COM`).trim();
-  const hashtags = Array.isArray(props.hashtags) ? props.hashtags.slice(0, 5).join(' ') : '#esim #dulich #esimalls';
-  const caption = `${titleBase} ${hashtags}`.trim().slice(0, 2200);
+  const caption = buildTikTokCaption(props);
 
   const stat = fs.statSync(VIDEO_PATH);
   const videoSize = stat.size;
@@ -84,58 +130,75 @@ async function main() {
 
   const accessToken = await getAccessToken();
 
-  const initEndpoint =
-    POST_MODE === 'direct'
-      ? 'https://open.tiktokapis.com/v2/post/publish/video/init/'
-      : 'https://open.tiktokapis.com/v2/post/publish/inbox/video/init/';
+  async function requestInit(endpoint, body) {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json; charset=UTF-8',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(25000),
+    });
+    const json = await res.json().catch(() => ({}));
+    return { ok: res.ok && Boolean(json?.data?.upload_url), status: res.status, json };
+  }
 
-  const initBody =
-    POST_MODE === 'direct'
-      ? {
+  const sourceInfo = {
+    source: 'FILE_UPLOAD',
+    video_size: videoSize,
+    chunk_size: chunkSize,
+    total_chunk_count: totalChunkCount,
+  };
+
+  let initResult;
+  if (POST_MODE === 'inbox') {
+    console.log(`[TikTok] Init upload (inbox) -> ${videoSize} bytes, ${totalChunkCount} chunk(s)...`);
+    initResult = await requestInit('https://open.tiktokapis.com/v2/post/publish/inbox/video/init/', {
+      source_info: sourceInfo,
+    });
+  } else {
+    // Direct Post: có ĐẦY ĐỦ tiêu đề + mô tả + hashtags!
+    // Thử PUBLIC_TO_EVERYONE trước; nếu app Sandbox/chưa Audit thì tự động fallback sang SELF_ONLY
+    console.log(`[TikTok] Init upload (direct PUBLIC) -> ${videoSize} bytes, ${totalChunkCount} chunk(s)...`);
+    initResult = await requestInit('https://open.tiktokapis.com/v2/post/publish/video/init/', {
+      post_info: {
+        title: caption,
+        privacy_level: 'PUBLIC_TO_EVERYONE',
+        disable_duet: false,
+        disable_comment: false,
+        disable_stitch: false,
+      },
+      source_info: sourceInfo,
+    });
+
+    if (!initResult.ok) {
+      const errCode = String(initResult.json?.error?.code || '');
+      const errMsg = String(initResult.json?.error?.message || '');
+      if (/unaudited|privacy|sandbox/i.test(`${errCode} ${errMsg}`)) {
+        console.log('[TikTok] App chưa Audit/Sandbox -> tự chuyển sang Direct Post chế độ SELF_ONLY (vẫn có đủ tiêu đề, mô tả & hashtags)...');
+        initResult = await requestInit('https://open.tiktokapis.com/v2/post/publish/video/init/', {
           post_info: {
             title: caption,
-            privacy_level: 'PUBLIC_TO_EVERYONE',
+            privacy_level: 'SELF_ONLY',
             disable_duet: false,
             disable_comment: false,
             disable_stitch: false,
           },
-          source_info: {
-            source: 'FILE_UPLOAD',
-            video_size: videoSize,
-            chunk_size: chunkSize,
-            total_chunk_count: totalChunkCount,
-          },
-        }
-      : {
-          source_info: {
-            source: 'FILE_UPLOAD',
-            video_size: videoSize,
-            chunk_size: chunkSize,
-            total_chunk_count: totalChunkCount,
-          },
-        };
+          source_info: sourceInfo,
+        });
+      }
+    }
+  }
 
-  console.log(`[TikTok] Init upload (${POST_MODE}) -> ${videoSize} bytes, ${totalChunkCount} chunk(s)...`);
-
-  const initRes = await fetch(initEndpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json; charset=UTF-8',
-    },
-    body: JSON.stringify(initBody),
-    signal: AbortSignal.timeout(25000),
-  });
-
-  const initJson = await initRes.json().catch(() => ({}));
-  if (!initRes.ok || initJson?.error?.code !== 'ok' && !initJson?.data?.upload_url) {
+  if (!initResult.ok) {
     throw new Error(
-      `TikTok init failed (${initRes.status}): ${initJson?.error?.message || initJson?.error?.code || 'Unknown error'}`
+      `TikTok init failed (${initResult.status}): ${initResult.json?.error?.message || initResult.json?.error?.code || 'Unknown error'}`
     );
   }
 
-  const uploadUrl = initJson.data.upload_url;
-  const publishId = initJson.data.publish_id || '';
+  const uploadUrl = initResult.json.data.upload_url;
+  const publishId = initResult.json.data.publish_id || '';
 
   // Upload từng chunk lên upload_url của TikTok (chunk cuối nhận toàn bộ phần dư đến hết file)
   const fd = fs.openSync(VIDEO_PATH, 'r');

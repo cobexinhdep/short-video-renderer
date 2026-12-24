@@ -70,13 +70,13 @@ on:
           - youtube
           - tiktok
       tiktok_mode:
-        description: 'Chế độ đăng TikTok (inbox = Nháp chưa Audit | direct = Đăng trực tiếp đã Audit)'
+        description: 'Chế độ đăng TikTok (direct = Đăng trực tiếp đủ tiêu đề/mô tả/tag | inbox = Hộp thư nháp)'
         required: false
-        default: 'inbox'
+        default: 'direct'
         type: choice
         options:
-          - inbox
           - direct
+          - inbox
 
 jobs:
   render:
