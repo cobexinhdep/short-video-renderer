@@ -77,8 +77,10 @@ async function main() {
 
   const stat = fs.statSync(VIDEO_PATH);
   const videoSize = stat.size;
-  const chunkSize = Math.min(videoSize, 10 * 1024 * 1024); // 10MB/chunk
-  const totalChunkCount = Math.ceil(videoSize / chunkSize);
+  const MAX_SINGLE_CHUNK = 64 * 1024 * 1024; // TikTok cho phép 1 chunk duy nhất tới 64MB
+  const chunkSize = videoSize <= MAX_SINGLE_CHUNK ? videoSize : 10 * 1024 * 1024;
+  // TikTok API v2 bắt buộc dùng Math.floor(videoSize / chunkSize); chunk cuối chứa phần dư còn lại
+  const totalChunkCount = videoSize <= MAX_SINGLE_CHUNK ? 1 : Math.floor(videoSize / chunkSize);
 
   const accessToken = await getAccessToken();
 
@@ -135,12 +137,12 @@ async function main() {
   const uploadUrl = initJson.data.upload_url;
   const publishId = initJson.data.publish_id || '';
 
-  // Upload từng chunk lên upload_url của TikTok
+  // Upload từng chunk lên upload_url của TikTok (chunk cuối nhận toàn bộ phần dư đến hết file)
   const fd = fs.openSync(VIDEO_PATH, 'r');
   try {
     for (let i = 0; i < totalChunkCount; i++) {
       const start = i * chunkSize;
-      const end = Math.min(start + chunkSize, videoSize) - 1;
+      const end = i === totalChunkCount - 1 ? videoSize - 1 : start + chunkSize - 1;
       const len = end - start + 1;
       const buffer = Buffer.alloc(len);
       fs.readSync(fd, buffer, 0, len, start);
