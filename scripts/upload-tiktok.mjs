@@ -83,12 +83,60 @@ async function sendCallback(payload) {
   }
 }
 
-async function getAccessToken() {
+function getTokenApiUrl() {
+  if (!CALLBACK_URL) return '';
+  try {
+    const u = new URL(CALLBACK_URL);
+    return `${u.origin}/api/auto-marketing/tiktok/token`;
+  } catch {
+    return '';
+  }
+}
+
+async function fetchStoredRefreshToken() {
+  const tokenApiUrl = getTokenApiUrl();
+  if (!tokenApiUrl || !CALLBACK_SECRET) return '';
+  try {
+    const res = await fetch(tokenApiUrl, {
+      method: 'GET',
+      headers: { 'x-cron-secret': CALLBACK_SECRET },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return '';
+    const data = await res.json().catch(() => ({}));
+    return typeof data?.refreshToken === 'string' ? data.refreshToken.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+async function persistRotatedRefreshToken(newRefreshToken) {
+  const tokenApiUrl = getTokenApiUrl();
+  if (!tokenApiUrl || !CALLBACK_SECRET || !newRefreshToken) return;
+  try {
+    const res = await fetch(tokenApiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-cron-secret': CALLBACK_SECRET,
+      },
+      body: JSON.stringify({ refreshToken: newRefreshToken }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (res.ok) {
+      console.log('[TikTok] Đã tự động lưu refresh_token mới vào Database.');
+    }
+  } catch (err) {
+    console.warn('[TikTok] Không thể lưu refresh_token mới:', err instanceof Error ? err.message : err);
+  }
+}
+
+async function getAccessToken(activeRefreshToken) {
   const form = new URLSearchParams({
     client_key: CLIENT_KEY,
     client_secret: CLIENT_SECRET,
     grant_type: 'refresh_token',
-    refresh_token: REFRESH_TOKEN,
+    refresh_token: activeRefreshToken,
   });
 
   const res = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
@@ -102,12 +150,26 @@ async function getAccessToken() {
   if (!res.ok || !data?.access_token) {
     throw new Error(`TikTok OAuth refresh failed (${res.status}): ${data?.error_description || data?.message || 'Unknown error'}`);
   }
+
+  // Nếu TikTok trả về refresh_token mới (rotate) -> tự động lưu đè về DB ngay
+  if (typeof data.refresh_token === 'string' && data.refresh_token.trim() && data.refresh_token.trim() !== activeRefreshToken) {
+    await persistRotatedRefreshToken(data.refresh_token.trim());
+  }
+
   return data.access_token;
 }
 
 async function main() {
-  if (!CLIENT_KEY || !CLIENT_SECRET || !REFRESH_TOKEN) {
-    console.log('[TikTok] Chưa cấu hình TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET / TIKTOK_REFRESH_TOKEN -> bỏ qua bước đăng TikTok.');
+  if (!CLIENT_KEY || !CLIENT_SECRET) {
+    console.log('[TikTok] Chưa cấu hình TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET -> bỏ qua bước đăng TikTok.');
+    return;
+  }
+
+  // Ưu tiên lấy refresh_token mới nhất từ DB (tự động rotate), fallback sang GitHub Secret
+  const dbRefreshToken = await fetchStoredRefreshToken();
+  const activeRefreshToken = dbRefreshToken || REFRESH_TOKEN;
+  if (!activeRefreshToken) {
+    console.log('[TikTok] Chưa có TIKTOK_REFRESH_TOKEN trong DB hay GitHub Secrets -> bỏ qua bước đăng TikTok.');
     return;
   }
 
@@ -128,7 +190,7 @@ async function main() {
   // TikTok API v2 bắt buộc dùng Math.floor(videoSize / chunkSize); chunk cuối chứa phần dư còn lại
   const totalChunkCount = videoSize <= MAX_SINGLE_CHUNK ? 1 : Math.floor(videoSize / chunkSize);
 
-  const accessToken = await getAccessToken();
+  const accessToken = await getAccessToken(activeRefreshToken);
 
   async function requestInit(endpoint, body) {
     const res = await fetch(endpoint, {
